@@ -1,113 +1,45 @@
+import crypto from 'crypto';
+
 const FEEDS = [
-  // 🔥 X Trending & Viral Radar (Last 2 hours — fastest)
-  {
-    url: 'https://news.google.com/rss/search?q=(viral+OR+trending+OR+"X+पर"+OR+"सोशल+मीडिया"+OR+"बड़ी+खबर")+when:2h&hl=hi&gl=IN&ceid=IN:hi',
-    cat: 'Viral',
-    lang: 'HI',
-    source: 'X & Viral Desk'
-  },
-  {
-    url: 'https://news.google.com/rss/search?q=(viral+OR+trending+OR+"on+X"+OR+"social+media")+India+when:2h&hl=en-IN&gl=IN&ceid=IN:en',
-    cat: 'Viral',
-    lang: 'EN',
-    source: 'X & Viral Desk'
-  },
+  // 🇮🇳 Hindi National & Regional Newspapers
+  { url: 'https://www.bhaskar.com/rss-v1--category-1061.xml', cat: 'National', lang: 'HI', source: 'Dainik Bhaskar' },
+  { url: 'https://www.livehindustan.com/rss/national/rssfeed.xml', cat: 'National', lang: 'HI', source: 'Hindustan' },
+  { url: 'https://www.amarujala.com/rss/india-news.xml', cat: 'National', lang: 'HI', source: 'Amar Ujala' },
+  { url: 'https://navbharattimes.indiatimes.com/rssfeedsdefault.cms', cat: 'National', lang: 'HI', source: 'Navbharat Times' },
+  { url: 'https://www.aajtak.in/rssfeeds/?id=home', cat: 'National', lang: 'HI', source: 'Aaj Tak' },
+  { url: 'https://feeds.bbci.co.uk/hindi/rss.xml', cat: 'National', lang: 'HI', source: 'BBC Hindi' },
+  { url: 'https://feeds.feedburner.com/ndtvkhabar-latest', cat: 'National', lang: 'HI', source: 'NDTV India' },
 
-  // ⚡ Breaking National — ANI / PTI / Top Channels (Last 1 hour)
-  {
-    url: 'https://news.google.com/rss/search?q=(ANI+OR+PTI+OR+ब्रेकिंग+OR+"बड़ी+खबर"+OR+भारत)+when:1h&hl=hi&gl=IN&ceid=IN:hi',
-    cat: 'National',
-    lang: 'HI',
-    source: 'Breaking Desk'
-  },
-  {
-    url: 'https://news.google.com/rss/search?q=(ANI+OR+PTI+OR+Breaking)+India+when:1h&hl=en-IN&gl=IN&ceid=IN:en',
-    cat: 'National',
-    lang: 'EN',
-    source: 'Breaking Desk'
-  },
+  // 📰 English National & News Agencies (TOI, HT, Express, Hindu, ANI, PTI)
+  { url: 'https://timesofindia.indiatimes.com/rssfeedstopstories.cms', cat: 'National', lang: 'EN', source: 'Times of India' },
+  { url: 'https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml', cat: 'National', lang: 'EN', source: 'Hindustan Times' },
+  { url: 'https://indianexpress.com/section/india/feed/', cat: 'National', lang: 'EN', source: 'Indian Express' },
+  { url: 'https://www.thehindu.com/news/national/feeder/default.rss', cat: 'National', lang: 'EN', source: 'The Hindu' },
+  { url: 'https://theprint.in/feed/', cat: 'National', lang: 'EN', source: 'ThePrint' },
+  { url: 'https://news.google.com/rss/search?q=site:aninews.in+when:4h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'National', lang: 'EN', source: 'ANI' },
+  { url: 'https://news.google.com/rss/search?q=site:ptinews.com+when:6h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'National', lang: 'EN', source: 'PTI' },
 
-  // 📡 Direct Fast News Feeds
-  {
-    url: 'https://feeds.feedburner.com/ndtvkhabar-latest',
-    cat: 'National',
-    lang: 'HI',
-    source: 'NDTV India'
-  },
-  {
-    url: 'https://feeds.feedburner.com/ndtvnews-latest',
-    cat: 'National',
-    lang: 'EN',
-    source: 'NDTV'
-  },
-  {
-    url: 'https://www.aajtak.in/rssfeeds/?id=home',
-    cat: 'National',
-    lang: 'HI',
-    source: 'Aaj Tak'
-  },
-  {
-    url: 'https://hindi.news18.com/commonfeeds/v1/hin/rss/nation/nation.xml',
-    cat: 'National',
-    lang: 'HI',
-    source: 'News18'
-  },
+  // 🔥 Viral & Trending (Hindi + English)
+  { url: 'https://news.google.com/rss/search?q=(viral+OR+trending+OR+"X+पर"+OR+"सोशल+मीडिया")+when:4h&hl=hi&gl=IN&ceid=IN:hi', cat: 'Viral', lang: 'HI', source: 'Viral Desk' },
+  { url: 'https://news.google.com/rss/search?q=(viral+OR+trending+OR+"on+X")+India+when:4h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'Viral', lang: 'EN', source: 'Viral Desk' },
 
-  // 🏏 Sports (Last 2 hours)
-  {
-    url: 'https://news.google.com/rss/search?q=(cricket+OR+IPL+OR+BCCI+OR+"Team+India")+when:2h&hl=en-IN&gl=IN&ceid=IN:en',
-    cat: 'Sports',
-    lang: 'EN',
-    source: 'Sports Desk'
-  },
-  {
-    url: 'https://news.google.com/rss/search?q=(क्रिकेट+OR+"टीम+इंडिया"+OR+IPL)+when:2h&hl=hi&gl=IN&ceid=IN:hi',
-    cat: 'Sports',
-    lang: 'HI',
-    source: 'Sports Desk'
-  },
+  // 🌍 International Agencies
+  { url: 'https://feeds.bbci.co.uk/news/world/rss.xml', cat: 'World', lang: 'EN', source: 'BBC World' },
+  { url: 'https://www.aljazeera.com/xml/rss/all.xml', cat: 'World', lang: 'EN', source: 'Al Jazeera' },
+  { url: 'https://news.google.com/rss/search?q=site:reuters.com+when:4h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'World', lang: 'EN', source: 'Reuters' },
 
-  // 💻 Tech & Business (Last 3 hours)
-  {
-    url: 'https://news.google.com/rss/search?q=(AI+OR+tech+OR+smartphone+OR+ISRO)+India+when:3h&hl=en-IN&gl=IN&ceid=IN:en',
-    cat: 'Tech',
-    lang: 'EN',
-    source: 'Tech Desk'
-  },
-  {
-    url: 'https://news.google.com/rss/search?q=(Sensex+OR+Nifty+OR+RBI+OR+market+OR+business)+India+when:3h&hl=en-IN&gl=IN&ceid=IN:en',
-    cat: 'Business',
-    lang: 'EN',
-    source: 'Business Desk'
-  },
+  // 🏏 Sports, 💻 Tech, 💼 Business, 🎬 Entertainment
+  { url: 'https://timesofindia.indiatimes.com/rssfeeds/4719148.cms', cat: 'Sports', lang: 'EN', source: 'TOI Sports' },
+  { url: 'https://www.espncricinfo.com/rss/content/story/feeds/6.xml', cat: 'Sports', lang: 'EN', source: 'ESPNcricinfo' },
+  { url: 'https://indianexpress.com/section/technology/feed/', cat: 'Tech', lang: 'EN', source: 'IE Tech' },
+  { url: 'https://www.livemint.com/rss/markets', cat: 'Business', lang: 'EN', source: 'Livemint' },
+  { url: 'https://www.bhaskar.com/rss-v1--category-11215.xml', cat: 'Entertainment', lang: 'HI', source: 'Bhaskar Ent' },
 
-  // 🎬 Entertainment (Last 3 hours)
-  {
-    url: 'https://news.google.com/rss/search?q=(बॉलीवुड+OR+फिल्म+OR+बॉक्स+ऑफिस)+when:3h&hl=hi&gl=IN&ceid=IN:hi',
-    cat: 'Entertainment',
-    lang: 'HI',
-    source: 'Entertainment Desk'
-  },
-
-  // ▶️ YouTube Live Breaking Channels (Fastest Breaking Uploads)
-  {
-    url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCtFQDgA8J8_iiwc5-KoAQlg',
-    cat: 'YouTube',
-    lang: 'EN',
-    source: 'ANI News YT'
-  },
-  {
-    url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCt4t-jeY85JegMlZ-E5UWtA',
-    cat: 'YouTube',
-    lang: 'HI',
-    source: 'Aaj Tak YT'
-  },
-  {
-    url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UC9CYT9gSNLevX5ey2_6CK0Q',
-    cat: 'YouTube',
-    lang: 'HI',
-    source: 'NDTV India YT'
-  }
+  // ▶️ YouTube Digital & Breaking News Channels
+  { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCtFQDgA8J8_iiwc5-KoAQlg', cat: 'YouTube', lang: 'EN', source: 'ANI News YT' },
+  { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCx8Z14PpntdaxCt2hakbQLQ', cat: 'YouTube', lang: 'HI', source: 'The Lallantop' },
+  { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCt4t-jeY85JegMlZ-E5UWtA', cat: 'YouTube', lang: 'HI', source: 'Aaj Tak YT' },
+  { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UC9CYT9gSNLevX5ey2_6CK0Q', cat: 'YouTube', lang: 'HI', source: 'NDTV YT' }
 ];
 
 function decodeHtml(str = '') {
@@ -117,8 +49,7 @@ function decodeHtml(str = '') {
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#x27;/g, "'")
+    .replace(/&#39;|&apos;|&#x27;/g, "'")
     .replace(/&nbsp;/g, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
@@ -154,9 +85,9 @@ function parseFeed(xml, feed) {
     : [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(m => m[1]);
 
   const now = Date.now();
-  const maxAgeMs = 6 * 60 * 60 * 1000; // सिर्फ पिछले 6 घंटे की ताज़ा खबरें
+  const maxAgeMs = 12 * 60 * 60 * 1000; // पिछले 12 घंटे की ताज़ा खबरें
 
-  for (const block of blocks.slice(0, 12)) {
+  for (const block of blocks.slice(0, 8)) {
     let rawTitle = decodeHtml(extractTag(block, 'title'));
     if (!rawTitle || rawTitle.length < 12) continue;
 
@@ -173,7 +104,6 @@ function parseFeed(xml, feed) {
     const srcTag = decodeHtml(extractTag(block, 'source'));
     if (srcTag) sourceName = srcTag;
 
-    // Google News हेडलाइन से "- Channel Name" हटाकर साफ़ करें
     if (feed.url.includes('news.google.com') && rawTitle.includes(' - ')) {
       const parts = rawTitle.split(' - ');
       const last = parts.pop().trim();
@@ -186,16 +116,14 @@ function parseFeed(xml, feed) {
     const rawDate = extractTag(block, 'pubDate') || extractTag(block, 'published') || extractTag(block, 'updated');
     let pubTime = rawDate ? Date.parse(rawDate) : now;
     if (Number.isNaN(pubTime) || pubTime > now) pubTime = now;
-
-    // 6 घंटे से पुरानी खबरें छोड़ दें
     if (now - pubTime > maxAgeMs) continue;
 
     const rawDesc = extractTag(block, 'description') || extractTag(block, 'media:description') || '';
     let summary = decodeHtml(rawDesc);
-    if (!summary || summary.length < 25 || summary === rawTitle) {
-      summary = rawTitle;
-    } else if (summary.length > 260) {
-      summary = summary.slice(0, 257).trim() + '…';
+    if (!summary || summary.length < 25 || summary.toLowerCase().includes(rawTitle.toLowerCase().slice(0, 25))) {
+      summary = '';
+    } else if (summary.length > 240) {
+      summary = summary.slice(0, 237).trim() + '…';
     }
 
     let image = extractImage(block);
@@ -204,7 +132,8 @@ function parseFeed(xml, feed) {
       if (vidMatch) image = `https://i.ytimg.com/vi/${vidMatch[1]}/hqdefault.jpg`;
     }
 
-    const id = Buffer.from(link).toString('base64').replace(/[^a-zA-Z0-9]/g, '').slice(-16);
+    // 100% यूनिक ID (ताकि कभी सेम टेक्स्ट बग न आए)
+    const id = crypto.createHash('md5').update(`${link}|${rawTitle}`).digest('hex').slice(0, 14);
 
     items.push({
       id,
@@ -224,14 +153,14 @@ function parseFeed(xml, feed) {
 
 async function fetchOne(feed) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3500);
+  const timer = setTimeout(() => controller.abort(), 5000);
   try {
-    const sep = feed.url.includes('?') ? '&' : '?';
-    const res = await fetch(`${feed.url}${sep}_t=${Date.now()}`, {
+    const res = await fetch(feed.url, {
       signal: controller.signal,
+      cache: 'no-store',
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        'Cache-Control': 'no-cache'
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+        'Accept': 'application/rss+xml, application/xml, text/xml, */*'
       }
     });
     clearTimeout(timer);
@@ -246,9 +175,7 @@ async function fetchOne(feed) {
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.setHeader('Pragma', 'no-cache');
-  res.setHeader('Expires', '0');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
   try {
     const results = await Promise.allSettled(FEEDS.map(fetchOne));
@@ -259,26 +186,31 @@ export default async function handler(req, res) {
       }
     }
 
-    // सबसे ताज़ा खबर (मिनट-दर-मिनट) सबसे ऊपर
     all.sort((a, b) => b.pubTime - a.pubTime);
 
-    // डुप्लिकेट खबरें हटाएं
-    const seen = new Set();
-    const unique = [];
+    // डुप्लिकेट हटाएं + किसी एक सोर्स की अधिकतम 3 खबरें ही रखें
+    const seenTitle = new Set();
+    const sourceCount = {};
+    const balanced = [];
+
     for (const item of all) {
-      const key = item.title.toLowerCase().replace(/[^a-z0-9\u0900-\u097F]/g, '').slice(0, 42);
-      if (!seen.has(key)) {
-        seen.add(key);
-        unique.push(item);
-      }
+      const titleKey = item.title.toLowerCase().replace(/[^a-z0-9\u0900-\u097F]/g, '').slice(0, 40);
+      if (seenTitle.has(titleKey)) continue;
+
+      const srcKey = (item.source || 'other').toLowerCase();
+      sourceCount[srcKey] = (sourceCount[srcKey] || 0) + 1;
+      if (sourceCount[srcKey] > 3) continue; // एक सोर्स से अधिकतम 3 खबरें
+
+      seenTitle.add(titleKey);
+      balanced.push(item);
     }
 
     return res.status(200).json({
       updatedAt: Date.now(),
-      count: unique.length,
-      items: unique.slice(0, 80)
+      count: balanced.length,
+      items: balanced.slice(0, 75)
     });
   } catch (err) {
-    return res.status(500).json({ error: err.message || 'Failed to fetch live news', items: [] });
+    return res.status(500).json({ error: err.message || 'Failed to fetch news', items: [] });
   }
 }
