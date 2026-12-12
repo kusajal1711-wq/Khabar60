@@ -1,45 +1,39 @@
 import crypto from 'crypto';
 
 const FEEDS = [
-  // 🇮🇳 Hindi National & Regional Newspapers
-  { url: 'https://www.bhaskar.com/rss-v1--category-1061.xml', cat: 'National', lang: 'HI', source: 'Dainik Bhaskar' },
-  { url: 'https://www.livehindustan.com/rss/national/rssfeed.xml', cat: 'National', lang: 'HI', source: 'Hindustan' },
-  { url: 'https://www.amarujala.com/rss/india-news.xml', cat: 'National', lang: 'HI', source: 'Amar Ujala' },
-  { url: 'https://navbharattimes.indiatimes.com/rssfeedsdefault.cms', cat: 'National', lang: 'HI', source: 'Navbharat Times' },
-  { url: 'https://www.aajtak.in/rssfeeds/?id=home', cat: 'National', lang: 'HI', source: 'Aaj Tak' },
-  { url: 'https://feeds.bbci.co.uk/hindi/rss.xml', cat: 'National', lang: 'HI', source: 'BBC Hindi' },
-  { url: 'https://feeds.feedburner.com/ndtvkhabar-latest', cat: 'National', lang: 'HI', source: 'NDTV India' },
+  // ⚡ Real-Time Breaking Multi-Source (ANI, PTI, Bhaskar, Amar Ujala, Hindustan, TOI, HT, Express, AajTak)
+  { url: 'https://news.google.com/rss/search?q=(भारत+OR+ब्रेकिंग+OR+सरकार+OR+भाजपा+OR+कांग्रेस)+when:2h&hl=hi&gl=IN&ceid=IN:hi', cat: 'National', lang: 'HI', source: 'India Desk' },
+  { url: 'https://news.google.com/rss/search?q=(India+OR+ANI+OR+PTI+OR+Breaking)+when:2h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'National', lang: 'EN', source: 'India Desk' },
 
-  // 📰 English National & News Agencies (TOI, HT, Express, Hindu, ANI, PTI)
-  { url: 'https://timesofindia.indiatimes.com/rssfeedstopstories.cms', cat: 'National', lang: 'EN', source: 'Times of India' },
-  { url: 'https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml', cat: 'National', lang: 'EN', source: 'Hindustan Times' },
-  { url: 'https://indianexpress.com/section/india/feed/', cat: 'National', lang: 'EN', source: 'Indian Express' },
-  { url: 'https://www.thehindu.com/news/national/feeder/default.rss', cat: 'National', lang: 'EN', source: 'The Hindu' },
-  { url: 'https://theprint.in/feed/', cat: 'National', lang: 'EN', source: 'ThePrint' },
-  { url: 'https://news.google.com/rss/search?q=site:aninews.in+when:4h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'National', lang: 'EN', source: 'ANI' },
-  { url: 'https://news.google.com/rss/search?q=site:ptinews.com+when:6h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'National', lang: 'EN', source: 'PTI' },
-
-  // 🔥 Viral & Trending (Hindi + English)
-  { url: 'https://news.google.com/rss/search?q=(viral+OR+trending+OR+"X+पर"+OR+"सोशल+मीडिया")+when:4h&hl=hi&gl=IN&ceid=IN:hi', cat: 'Viral', lang: 'HI', source: 'Viral Desk' },
+  // 🔥 Viral & X Trending (Last 4 hours)
+  { url: 'https://news.google.com/rss/search?q=(viral+OR+trending+OR+"X+पर"+OR+"वायरल")+when:4h&hl=hi&gl=IN&ceid=IN:hi', cat: 'Viral', lang: 'HI', source: 'Viral Desk' },
   { url: 'https://news.google.com/rss/search?q=(viral+OR+trending+OR+"on+X")+India+when:4h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'Viral', lang: 'EN', source: 'Viral Desk' },
 
-  // 🌍 International Agencies
+  // 📰 Fast Direct Feeds (Vercel-Friendly)
+  { url: 'https://feeds.bbci.co.uk/hindi/rss.xml', cat: 'National', lang: 'HI', source: 'BBC Hindi' },
+  { url: 'https://www.aajtak.in/rssfeeds/?id=home', cat: 'National', lang: 'HI', source: 'Aaj Tak' },
+  { url: 'https://navbharattimes.indiatimes.com/rssfeedsdefault.cms', cat: 'National', lang: 'HI', source: 'Navbharat Times' },
+  { url: 'https://feeds.feedburner.com/ndtvkhabar-latest', cat: 'National', lang: 'HI', source: 'NDTV India' },
+  { url: 'https://timesofindia.indiatimes.com/rssfeedstopstories.cms', cat: 'National', lang: 'EN', source: 'Times of India' },
+  { url: 'https://indianexpress.com/section/india/feed/', cat: 'National', lang: 'EN', source: 'Indian Express' },
+  { url: 'https://theprint.in/feed/', cat: 'National', lang: 'EN', source: 'ThePrint' },
+
+  // 🌍 World
   { url: 'https://feeds.bbci.co.uk/news/world/rss.xml', cat: 'World', lang: 'EN', source: 'BBC World' },
   { url: 'https://www.aljazeera.com/xml/rss/all.xml', cat: 'World', lang: 'EN', source: 'Al Jazeera' },
-  { url: 'https://news.google.com/rss/search?q=site:reuters.com+when:4h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'World', lang: 'EN', source: 'Reuters' },
+  { url: 'https://news.google.com/rss/search?q=(Reuters+OR+World+OR+US+OR+China+OR+Pakistan)+when:3h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'World', lang: 'EN', source: 'World Desk' },
 
   // 🏏 Sports, 💻 Tech, 💼 Business, 🎬 Entertainment
-  { url: 'https://timesofindia.indiatimes.com/rssfeeds/4719148.cms', cat: 'Sports', lang: 'EN', source: 'TOI Sports' },
-  { url: 'https://www.espncricinfo.com/rss/content/story/feeds/6.xml', cat: 'Sports', lang: 'EN', source: 'ESPNcricinfo' },
+  { url: 'https://news.google.com/rss/search?q=(cricket+OR+IPL+OR+BCCI+OR+"Team+India")+when:4h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'Sports', lang: 'EN', source: 'Sports Desk' },
+  { url: 'https://news.google.com/rss/search?q=(क्रिकेट+OR+आईपीएल+OR+"टीम+इंडिया")+when:4h&hl=hi&gl=IN&ceid=IN:hi', cat: 'Sports', lang: 'HI', source: 'Sports Desk' },
   { url: 'https://indianexpress.com/section/technology/feed/', cat: 'Tech', lang: 'EN', source: 'IE Tech' },
   { url: 'https://www.livemint.com/rss/markets', cat: 'Business', lang: 'EN', source: 'Livemint' },
-  { url: 'https://www.bhaskar.com/rss-v1--category-11215.xml', cat: 'Entertainment', lang: 'HI', source: 'Bhaskar Ent' },
+  { url: 'https://news.google.com/rss/search?q=(बॉलीवुड+OR+फिल्म+OR+बॉक्स+ऑफिस)+when:6h&hl=hi&gl=IN&ceid=IN:hi', cat: 'Entertainment', lang: 'HI', source: 'Ent Desk' },
 
-  // ▶️ YouTube Digital & Breaking News Channels
+  // ▶️ YouTube Breaking Channels
   { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCtFQDgA8J8_iiwc5-KoAQlg', cat: 'YouTube', lang: 'EN', source: 'ANI News YT' },
   { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCx8Z14PpntdaxCt2hakbQLQ', cat: 'YouTube', lang: 'HI', source: 'The Lallantop' },
-  { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCt4t-jeY85JegMlZ-E5UWtA', cat: 'YouTube', lang: 'HI', source: 'Aaj Tak YT' },
-  { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UC9CYT9gSNLevX5ey2_6CK0Q', cat: 'YouTube', lang: 'HI', source: 'NDTV YT' }
+  { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCt4t-jeY85JegMlZ-E5UWtA', cat: 'YouTube', lang: 'HI', source: 'Aaj Tak YT' }
 ];
 
 function decodeHtml(str = '') {
@@ -85,7 +79,7 @@ function parseFeed(xml, feed) {
     : [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(m => m[1]);
 
   const now = Date.now();
-  const maxAgeMs = 12 * 60 * 60 * 1000; // पिछले 12 घंटे की ताज़ा खबरें
+  const maxAgeMs = 18 * 60 * 60 * 1000;
 
   for (const block of blocks.slice(0, 8)) {
     let rawTitle = decodeHtml(extractTag(block, 'title'));
@@ -132,7 +126,6 @@ function parseFeed(xml, feed) {
       if (vidMatch) image = `https://i.ytimg.com/vi/${vidMatch[1]}/hqdefault.jpg`;
     }
 
-    // 100% यूनिक ID (ताकि कभी सेम टेक्स्ट बग न आए)
     const id = crypto.createHash('md5').update(`${link}|${rawTitle}`).digest('hex').slice(0, 14);
 
     items.push({
@@ -151,31 +144,34 @@ function parseFeed(xml, feed) {
   return items;
 }
 
+// सख्त 3.5 सेकंड का हार्ड टाइमआउट (headers + body दोनों के लिए)
 async function fetchOne(feed) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), 3500);
   try {
     const res = await fetch(feed.url, {
       signal: controller.signal,
       cache: 'no-store',
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
         'Accept': 'application/rss+xml, application/xml, text/xml, */*'
       }
     });
-    clearTimeout(timer);
     if (!res.ok) return [];
     const xml = await res.text();
     return parseFeed(xml, feed);
-  } catch (e) {
-    clearTimeout(timer);
+  } catch {
     return [];
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
 
   try {
     const results = await Promise.allSettled(FEEDS.map(fetchOne));
@@ -188,7 +184,6 @@ export default async function handler(req, res) {
 
     all.sort((a, b) => b.pubTime - a.pubTime);
 
-    // डुप्लिकेट हटाएं + किसी एक सोर्स की अधिकतम 3 खबरें ही रखें
     const seenTitle = new Set();
     const sourceCount = {};
     const balanced = [];
@@ -199,7 +194,7 @@ export default async function handler(req, res) {
 
       const srcKey = (item.source || 'other').toLowerCase();
       sourceCount[srcKey] = (sourceCount[srcKey] || 0) + 1;
-      if (sourceCount[srcKey] > 3) continue; // एक सोर्स से अधिकतम 3 खबरें
+      if (sourceCount[srcKey] > 3) continue;
 
       seenTitle.add(titleKey);
       balanced.push(item);
