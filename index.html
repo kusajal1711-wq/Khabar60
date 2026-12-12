@@ -56,10 +56,10 @@
       background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
     }
     .media-box {
-      width: 100%; aspect-ratio: 16 / 9; background: #101013; position: relative;
+      width: 100%; min-height: 180px; background: #101013; position: relative;
       display: flex; align-items: center; justify-content: center; overflow: hidden;
     }
-    .media-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .media-box img { width: 100%; height: auto; max-height: 460px; object-fit: contain; display: block; background: #0b0b0c; }
     .card-body { padding: 14px 16px; }
     .meta { font-size: 12px; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; }
     .headline {
@@ -129,7 +129,7 @@
 <div class="modal-bg" id="studioModal">
   <div class="modal">
     <div class="modal-head">
-      <h2>X Post Studio (16:9)</h2>
+      <h2>X Post Studio (Auto-Fit)</h2>
       <button class="btn" onclick="closeStudio()">✕ Close</button>
     </div>
     <canvas id="xCanvas" width="1200" height="675"></canvas>
@@ -233,7 +233,7 @@
         <article class="card">
           <div class="media-box">
             ${imgUrl
-              ? `<a href="${item.link}" target="_blank" rel="noopener noreferrer" style="width:100%;height:100%;display:block;">
+              ? `<a href="${item.link}" target="_blank" rel="noopener noreferrer" style="width:100%;display:block;">
                    <img src="${imgUrl}" alt="" loading="lazy" onerror="this.parentElement.innerHTML='<button class=\\'btn btn-yellow\\' onclick=\\'genImage(&quot;${item.id}&quot;, this)\\'>✨ Fetch Real Photo</button>'" />
                  </a>`
               : `<button class="btn btn-yellow" onclick="genImage('${item.id}', this)">✨ Fetch Real Photo</button>`
@@ -364,7 +364,18 @@
   function renderCanvas() {
     const canvas = document.getElementById('xCanvas');
     const ctx = canvas.getContext('2d');
-    const W = 1200, H = 675;
+    const W = 1200;
+    let H = 675;
+
+    // फोटो के असली साइज के हिसाब से कार्ड की हाइट अपने आप सेट करें
+    if (studioImgObj && studioImgObj.width > 0 && studioImgObj.height > 0) {
+      H = Math.round(W * (studioImgObj.height / studioImgObj.width));
+      H = Math.max(540, Math.min(1500, H));
+    }
+
+    canvas.width = W;
+    canvas.height = H;
+
     const zoom = parseFloat(document.getElementById('zoomSlider').value);
     document.getElementById('zoomVal').textContent = zoom.toFixed(2) + 'x';
 
@@ -378,28 +389,29 @@
       ctx.drawImage(studioImgObj, (W - w) / 2, (H - h) / 2, w, h);
     }
 
-    const grad = ctx.createLinearGradient(0, 340, 0, H);
+    const gradStart = Math.max(0, H - 340);
+    const grad = ctx.createLinearGradient(0, gradStart, 0, H);
     grad.addColorStop(0, 'rgba(0,0,0,0)');
     grad.addColorStop(0.55, 'rgba(0,0,0,0.82)');
     grad.addColorStop(1, 'rgba(0,0,0,0.97)');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 340, W, H - 340);
+    ctx.fillRect(0, gradStart, W, H - gradStart);
 
     ctx.fillStyle = '#FFD600';
-    ctx.fillRect(960, 28, 210, 48);
+    ctx.fillRect(W - 240, 28, 210, 48);
     ctx.fillStyle = '#000000';
     ctx.font = '900 28px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('KHABAR60', 1065, 62);
+    ctx.fillText('KHABAR60', W - 135, 62);
 
     const l1 = document.getElementById('xLine1').value.trim();
     const l2 = document.getElementById('xLine2').value.trim();
     ctx.textAlign = 'left';
     ctx.font = '900 44px sans-serif';
     ctx.fillStyle = '#FFD600';
-    ctx.fillText(l1, 44, 575, W - 88);
+    ctx.fillText(l1, 44, H - 96, W - 88);
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(l2, 44, 632, W - 88);
+    ctx.fillText(l2, 44, H - 38, W - 88);
   }
 
   function downloadCard() {
