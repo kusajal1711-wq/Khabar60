@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Khabar60 — Live & Viral News</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230b0b0c'/%3E%3Crect x='8' y='8' width='84' height='84' rx='16' fill='%23FFD600'/%3E%3Ctext x='50' y='65' font-family='sans-serif' font-weight='900' font-size='40' text-anchor='middle' fill='%23000000'%3EK60%3C/text%3E%3C/svg%3E" />
+  <title>BharatSnap — Live & Viral News</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230b0b0c'/%3E%3Crect x='8' y='8' width='84' height='84' rx='16' fill='%23FFD600'/%3E%3Ctext x='50' y='66' font-family='sans-serif' font-weight='900' font-size='44' text-anchor='middle' fill='%23000000'%3EBS%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
       --bg: #0b0b0c;
@@ -23,7 +23,7 @@
       border-bottom: 1px solid var(--border);
       padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }
-    .brand { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 20px; letter-spacing: -0.5px; }
+    .brand { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 20px; letter-spacing: -0.5px; }
     .brand span { background: var(--yellow); color: #000; padding: 2px 7px; border-radius: 6px; font-size: 16px; }
     .header-actions { display: flex; align-items: center; gap: 8px; }
     .btn {
@@ -103,7 +103,7 @@
 <body>
 
 <header>
-  <div class="brand">Khabar<span>60</span></div>
+  <div class="brand">Bharat<span>Snap</span></div>
   <div class="header-actions">
     <button class="btn" id="langBtn" onclick="toggleLang()">ALL</button>
     <button class="btn btn-yellow" id="refreshBtn" onclick="loadNews()">↻ Refresh</button>
@@ -131,7 +131,7 @@
 <div class="modal-bg" id="studioModal">
   <div class="modal">
     <div class="modal-head">
-      <h2>X Post Studio (Auto-Fit)</h2>
+      <h2>BharatSnap Studio (Auto-Fit)</h2>
       <button class="btn" onclick="closeStudio()">✕ Close</button>
     </div>
     <canvas id="xCanvas" width="1200" height="675"></canvas>
@@ -144,11 +144,11 @@
     <div class="field field-row">
       <div>
         <label>Logo Part 1 (White)</label>
-        <input type="text" id="badge1" value="KHABAR" oninput="saveBadge(); renderCanvas()" />
+        <input type="text" id="badge1" value="BHARAT" oninput="saveBadge(); renderCanvas()" />
       </div>
       <div>
         <label>Logo Part 2 (Yellow)</label>
-        <input type="text" id="badge2" value="60" oninput="saveBadge(); renderCanvas()" />
+        <input type="text" id="badge2" value="SNAP" oninput="saveBadge(); renderCanvas()" />
       </div>
     </div>
 
@@ -190,12 +190,12 @@
   let studioImgObj = null;
   let studioStatus = '';
 
-  // सेव किया हुआ लोगो लोड करें
-  if (localStorage.getItem('k60_b1') !== null) document.getElementById('badge1').value = localStorage.getItem('k60_b1');
-  if (localStorage.getItem('k60_b2') !== null) document.getElementById('badge2').value = localStorage.getItem('k60_b2');
+  // सेव किया हुआ BharatSnap लोगो लोड करें
+  if (localStorage.getItem('bs_b1') !== null) document.getElementById('badge1').value = localStorage.getItem('bs_b1');
+  if (localStorage.getItem('bs_b2') !== null) document.getElementById('badge2').value = localStorage.getItem('bs_b2');
   function saveBadge() {
-    localStorage.setItem('k60_b1', document.getElementById('badge1').value);
-    localStorage.setItem('k60_b2', document.getElementById('badge2').value);
+    localStorage.setItem('bs_b1', document.getElementById('badge1').value);
+    localStorage.setItem('bs_b2', document.getElementById('badge2').value);
   }
 
   function timeAgo(ts) {
@@ -489,6 +489,7 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, gradStart, W, H - gradStart);
 
+    // BharatSnap 2-Color Badge + Tricolor Accent Bar
     const b1 = document.getElementById('badge1').value.trim();
     const b2 = document.getElementById('badge2').value.trim();
     if (b1 || b2) {
@@ -515,6 +516,17 @@
         ctx.textAlign = 'center';
         ctx.fillText(b2, startX + w1 + w2 / 2, startY + 37);
       }
+
+      // पतली तिरंगा पट्टी लोगो के ठीक नीचे
+      const segW = totalW / 3;
+      const barY = startY + boxH;
+      const barH = 5;
+      ctx.fillStyle = '#FF9933';
+      ctx.fillRect(startX, barY, segW, barH);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(startX + segW, barY, segW, barH);
+      ctx.fillStyle = '#138808';
+      ctx.fillRect(startX + segW * 2, barY, totalW - segW * 2, barH);
     }
 
     const l1 = document.getElementById('xLine1').value.trim();
@@ -530,7 +542,7 @@
   function downloadCard() {
     try {
       const link = document.createElement('a');
-      link.download = 'khabar60-card.png';
+      link.download = 'bharatsnap-card.png';
       link.href = document.getElementById('xCanvas').toDataURL('image/png');
       link.click();
     } catch (e) {
@@ -552,7 +564,7 @@
           reject(err);
         }
       });
-      const file = new File([blob], 'khabar60-card.png', { type: 'image/png' });
+      const file = new File([blob], 'bharatsnap-card.png', { type: 'image/png' });
       if (navigator.share) {
         await navigator.share({ files: [file], text });
         return;
