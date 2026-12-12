@@ -144,11 +144,11 @@
     <div class="field field-row">
       <div>
         <label>Logo Part 1 (White)</label>
-        <input type="text" id="badge1" value="KHABAR" oninput="renderCanvas()" />
+        <input type="text" id="badge1" value="KHABAR" oninput="saveBadge(); renderCanvas()" />
       </div>
       <div>
         <label>Logo Part 2 (Yellow)</label>
-        <input type="text" id="badge2" value="60" oninput="renderCanvas()" />
+        <input type="text" id="badge2" value="60" oninput="saveBadge(); renderCanvas()" />
       </div>
     </div>
 
@@ -161,8 +161,11 @@
       <input type="text" id="xLine2" oninput="renderCanvas()" />
     </div>
     <div class="field">
-      <label>Upload Custom Photo (Optional)</label>
-      <input type="file" accept="image/*" onchange="uploadStudioImg(event)" style="font-size:12px;color:#9ca3af;" />
+      <label>Photo Options</label>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button class="btn" type="button" onclick="regenStudioPhoto()">✨ New AI Photo</button>
+        <input type="file" accept="image/*" onchange="uploadStudioImg(event)" style="font-size:12px;color:#9ca3af;max-width:210px;" />
+      </div>
     </div>
     <div class="field">
       <label>X Post Text (<span id="charCount" style="color:#FFD600;">0/280</span>)</label>
@@ -186,6 +189,14 @@
   let activeStudioItem = null;
   let studioImgObj = null;
   let studioStatus = '';
+
+  // सेव किया हुआ लोगो लोड करें
+  if (localStorage.getItem('k60_b1') !== null) document.getElementById('badge1').value = localStorage.getItem('k60_b1');
+  if (localStorage.getItem('k60_b2') !== null) document.getElementById('badge2').value = localStorage.getItem('k60_b2');
+  function saveBadge() {
+    localStorage.setItem('k60_b1', document.getElementById('badge1').value);
+    localStorage.setItem('k60_b2', document.getElementById('badge2').value);
+  }
 
   function timeAgo(ts) {
     const mins = Math.max(1, Math.floor((Date.now() - ts) / 60000));
@@ -304,7 +315,7 @@
 
   async function genImage(id, btn) {
     const item = allItems.find(i => i.id === id);
-    if (!item) return;
+    if (!item) return '';
     if (btn) {
       btn.disabled = true;
       btn.textContent = 'Finding Real Photo...';
@@ -330,38 +341,57 @@
     }
   }
 
-  function loadStudioImage(src) {
+  function loadStudioImage(src, allowAiFallback = true) {
     if (!src) return;
     studioStatus = 'Loading photo...';
     renderCanvas();
 
     const urls = src.startsWith('http')
       ? [
-          `https://wsrv.nl/?url=${encodeURIComponent(src)}&output=jpg`,
-          `/api/ai?proxy=${encodeURIComponent(src)}`,
-          `https://corsproxy.io/?${encodeURIComponent(src)}`
+          { url: `https://wsrv.nl/?url=${encodeURIComponent(src)}&output=jpg`, cors: true },
+          { url: `/api/ai?proxy=${encodeURIComponent(src)}`, cors: true },
+          { url: src, cors: true },
+          { url: src, cors: false }
         ]
-      : [src];
+      : [{ url: src, cors: false }];
 
     let idx = 0;
     function tryNext() {
       if (idx >= urls.length) {
-        studioStatus = 'Photo load nahi hui — Upload Custom Photo use karein';
-        renderCanvas();
+        if (allowAiFallback && activeStudioItem) {
+          regenStudioPhoto();
+        } else {
+          studioStatus = 'Photo load nahi hui — New AI Photo dabayein';
+          renderCanvas();
+        }
         return;
       }
-      const url = urls[idx++];
+      const step = urls[idx++];
       const img = new Image();
-      img.crossOrigin = 'anonymous';
+      if (step.cors) img.crossOrigin = 'anonymous';
       img.onload = () => {
         studioImgObj = img;
         studioStatus = '';
         renderCanvas();
       };
       img.onerror = () => tryNext();
-      img.src = url;
+      img.src = step.url;
     }
     tryNext();
+  }
+
+  async function regenStudioPhoto() {
+    if (!activeStudioItem) return;
+    studioImgObj = null;
+    studioStatus = 'Generating AI Photo...';
+    renderCanvas();
+    const newUrl = await genImage(activeStudioItem.id, null);
+    if (newUrl) {
+      loadStudioImage(newUrl, false);
+    } else {
+      const q = encodeURIComponent(`realistic editorial news photo about ${activeStudioItem.title}, no text, no watermark`);
+      loadStudioImage(`https://image.pollinations.ai/prompt/${q}?width=1280&height=720&nologo=true&seed=${Date.now() % 9999}`, false);
+    }
   }
 
   async function openStudio(id) {
@@ -392,16 +422,10 @@
     renderCanvas();
 
     let src = imgCache[id] || item.image;
-    if (!src) {
-      studioStatus = 'Finding / Generating Photo...';
-      renderCanvas();
-      src = await genImage(id, null);
-    }
     if (src) {
-      loadStudioImage(src);
+      loadStudioImage(src, true);
     } else {
-      studioStatus = 'Photo nahi mili — Upload Custom Photo use karein';
-      renderCanvas();
+      regenStudioPhoto();
     }
   }
 
@@ -465,7 +489,6 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, gradStart, W, H - gradStart);
 
-    // 2-Color Editable Top-Right Badge
     const b1 = document.getElementById('badge1').value.trim();
     const b2 = document.getElementById('badge2').value.trim();
     if (b1 || b2) {
@@ -511,7 +534,7 @@
       link.href = document.getElementById('xCanvas').toDataURL('image/png');
       link.click();
     } catch (e) {
-      alert('Download error. Please try uploading a custom photo.');
+      alert('Is photo par site security lagi hai. ✨ New AI Photo dabakar download/share karein.');
     }
   }
 
@@ -537,7 +560,7 @@
     } catch (e) {
       if (e && e.name === 'AbortError') return;
     }
-    alert('Text copy ho gaya hai! Ab Download PNG dabakar X par post karein.');
+    alert('Text copy ho gaya hai! Is photo par site security lagi hai — ✨ New AI Photo ya Download PNG use karein.');
   }
 
   function updateXLink() {
