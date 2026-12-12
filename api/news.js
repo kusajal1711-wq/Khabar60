@@ -1,39 +1,44 @@
 import crypto from 'crypto';
 
 const FEEDS = [
-  // ⚡ Real-Time Breaking Multi-Source (ANI, PTI, Bhaskar, Amar Ujala, Hindustan, TOI, HT, Express, AajTak)
-  { url: 'https://news.google.com/rss/search?q=(भारत+OR+ब्रेकिंग+OR+सरकार+OR+भाजपा+OR+कांग्रेस)+when:2h&hl=hi&gl=IN&ceid=IN:hi', cat: 'National', lang: 'HI', source: 'India Desk' },
-  { url: 'https://news.google.com/rss/search?q=(India+OR+ANI+OR+PTI+OR+Breaking)+when:2h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'National', lang: 'EN', source: 'India Desk' },
+  // ⚡ Top Real-Time Breaking Stories (All Indian Channels — No Keyword Restriction)
+  { url: 'https://news.google.com/rss?hl=hi&gl=IN&ceid=IN:hi', cat: 'National', lang: 'HI', source: 'Top Hindi' },
+  { url: 'https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en', cat: 'National', lang: 'EN', source: 'Top India' },
+  { url: 'https://news.google.com/rss/headlines/section/topic/NATION?hl=hi&gl=IN&ceid=IN:hi', cat: 'National', lang: 'HI', source: 'India Desk' },
+  { url: 'https://news.google.com/rss/headlines/section/topic/NATION?hl=en-IN&gl=IN&ceid=IN:en', cat: 'National', lang: 'EN', source: 'India Desk' },
 
-  // 🔥 Viral & X Trending (Last 4 hours)
-  { url: 'https://news.google.com/rss/search?q=(viral+OR+trending+OR+"X+पर"+OR+"वायरल")+when:4h&hl=hi&gl=IN&ceid=IN:hi', cat: 'Viral', lang: 'HI', source: 'Viral Desk' },
-  { url: 'https://news.google.com/rss/search?q=(viral+OR+trending+OR+"on+X")+India+when:4h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'Viral', lang: 'EN', source: 'Viral Desk' },
+  // 📡 Direct Channel Real-Time Radar (Last 4 Hours — Never Blocked on Vercel)
+  { url: 'https://news.google.com/rss/search?q=site%3Aaajtak.in+when%3A4h&hl=hi&gl=IN&ceid=IN:hi', cat: 'National', lang: 'HI', source: 'Aaj Tak' },
+  { url: 'https://news.google.com/rss/search?q=site%3Aindiatoday.in+when%3A4h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'National', lang: 'EN', source: 'India Today' },
+  { url: 'https://news.google.com/rss/search?q=site%3Aaninews.in+when%3A4h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'National', lang: 'EN', source: 'ANI' },
+  { url: 'https://news.google.com/rss/search?q=site%3Abhaskar.com+when%3A4h&hl=hi&gl=IN&ceid=IN:hi', cat: 'National', lang: 'HI', source: 'Dainik Bhaskar' },
+  { url: 'https://news.google.com/rss/search?q=site%3Alivehindustan.com+when%3A4h&hl=hi&gl=IN&ceid=IN:hi', cat: 'National', lang: 'HI', source: 'Hindustan' },
+  { url: 'https://news.google.com/rss/search?q=site%3Aamarujala.com+when%3A4h&hl=hi&gl=IN&ceid=IN:hi', cat: 'National', lang: 'HI', source: 'Amar Ujala' },
+  { url: 'https://news.google.com/rss/search?q=site%3Ahindustantimes.com+when%3A4h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'National', lang: 'EN', source: 'Hindustan Times' },
 
-  // 📰 Fast Direct Feeds (Vercel-Friendly)
-  { url: 'https://feeds.bbci.co.uk/hindi/rss.xml', cat: 'National', lang: 'HI', source: 'BBC Hindi' },
-  { url: 'https://www.aajtak.in/rssfeeds/?id=home', cat: 'National', lang: 'HI', source: 'Aaj Tak' },
-  { url: 'https://navbharattimes.indiatimes.com/rssfeedsdefault.cms', cat: 'National', lang: 'HI', source: 'Navbharat Times' },
-  { url: 'https://feeds.feedburner.com/ndtvkhabar-latest', cat: 'National', lang: 'HI', source: 'NDTV India' },
+  // 🚨 Bing News Strict Date-Sorted Breaking & Viral Radar (Includes Real Photos)
+  { url: 'https://www.bing.com/news/search?q=India+breaking+news&format=rss&mkt=en-IN&sortby=date', cat: 'National', lang: 'EN', source: 'Breaking Desk' },
+  { url: 'https://www.bing.com/news/search?q=India+viral+trending+news&format=rss&mkt=en-IN&sortby=date', cat: 'Viral', lang: 'EN', source: 'Viral Desk' },
+  { url: 'https://news.google.com/rss/search?q=viral+OR+trending+India+when%3A4h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'Viral', lang: 'EN', source: 'Viral Desk' },
+
+  // 📰 Fast Direct Feeds
+  { url: 'https://www.indiatoday.in/rss/home', cat: 'National', lang: 'EN', source: 'India Today' },
   { url: 'https://timesofindia.indiatimes.com/rssfeedstopstories.cms', cat: 'National', lang: 'EN', source: 'Times of India' },
-  { url: 'https://indianexpress.com/section/india/feed/', cat: 'National', lang: 'EN', source: 'Indian Express' },
-  { url: 'https://theprint.in/feed/', cat: 'National', lang: 'EN', source: 'ThePrint' },
+  { url: 'https://feeds.bbci.co.uk/hindi/rss.xml', cat: 'National', lang: 'HI', source: 'BBC Hindi' },
 
-  // 🌍 World
+  // 🌍 World, 🏏 Sports, 💻 Tech, 💼 Business, 🎬 Entertainment
+  { url: 'https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-IN&gl=IN&ceid=IN:en', cat: 'World', lang: 'EN', source: 'World Desk' },
   { url: 'https://feeds.bbci.co.uk/news/world/rss.xml', cat: 'World', lang: 'EN', source: 'BBC World' },
-  { url: 'https://www.aljazeera.com/xml/rss/all.xml', cat: 'World', lang: 'EN', source: 'Al Jazeera' },
-  { url: 'https://news.google.com/rss/search?q=(Reuters+OR+World+OR+US+OR+China+OR+Pakistan)+when:3h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'World', lang: 'EN', source: 'World Desk' },
+  { url: 'https://news.google.com/rss/headlines/section/topic/SPORTS?hl=en-IN&gl=IN&ceid=IN:en', cat: 'Sports', lang: 'EN', source: 'Sports Desk' },
+  { url: 'https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=en-IN&gl=IN&ceid=IN:en', cat: 'Tech', lang: 'EN', source: 'Tech Desk' },
+  { url: 'https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=en-IN&gl=IN&ceid=IN:en', cat: 'Business', lang: 'EN', source: 'Business Desk' },
+  { url: 'https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=hi&gl=IN&ceid=IN:hi', cat: 'Entertainment', lang: 'HI', source: 'Ent Desk' },
 
-  // 🏏 Sports, 💻 Tech, 💼 Business, 🎬 Entertainment
-  { url: 'https://news.google.com/rss/search?q=(cricket+OR+IPL+OR+BCCI+OR+"Team+India")+when:4h&hl=en-IN&gl=IN&ceid=IN:en', cat: 'Sports', lang: 'EN', source: 'Sports Desk' },
-  { url: 'https://news.google.com/rss/search?q=(क्रिकेट+OR+आईपीएल+OR+"टीम+इंडिया")+when:4h&hl=hi&gl=IN&ceid=IN:hi', cat: 'Sports', lang: 'HI', source: 'Sports Desk' },
-  { url: 'https://indianexpress.com/section/technology/feed/', cat: 'Tech', lang: 'EN', source: 'IE Tech' },
-  { url: 'https://www.livemint.com/rss/markets', cat: 'Business', lang: 'EN', source: 'Livemint' },
-  { url: 'https://news.google.com/rss/search?q=(बॉलीवुड+OR+फिल्म+OR+बॉक्स+ऑफिस)+when:6h&hl=hi&gl=IN&ceid=IN:hi', cat: 'Entertainment', lang: 'HI', source: 'Ent Desk' },
-
-  // ▶️ YouTube Breaking Channels
+  // ▶️ YouTube Breaking News Channels
   { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCtFQDgA8J8_iiwc5-KoAQlg', cat: 'YouTube', lang: 'EN', source: 'ANI News YT' },
-  { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCx8Z14PpntdaxCt2hakbQLQ', cat: 'YouTube', lang: 'HI', source: 'The Lallantop' },
-  { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCt4t-jeY85JegMlZ-E5UWtA', cat: 'YouTube', lang: 'HI', source: 'Aaj Tak YT' }
+  { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCt4t-jeY85JegMlZ-E5UWtA', cat: 'YouTube', lang: 'HI', source: 'Aaj Tak YT' },
+  { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCYPvAwZP8pZhSMW8qs7cVCw', cat: 'YouTube', lang: 'EN', source: 'India Today YT' },
+  { url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCx8Z14PpntdaxCt2hakbQLQ', cat: 'YouTube', lang: 'HI', source: 'The Lallantop' }
 ];
 
 function decodeHtml(str = '') {
@@ -56,6 +61,15 @@ function extractTag(block, tag) {
 }
 
 function extractImage(block) {
+  const bingImg = block.match(/<News:Image>([^<]+)<\/News:Image>/i);
+  if (bingImg && bingImg[1]) {
+    let u = bingImg[1].replace(/&amp;/g, '&').trim();
+    if (u.includes('bing.com/th?id=')) {
+      u = u.replace(/&w=\d+/g, '').replace(/&h=\d+/g, '') + '&w=1000&h=600&c=7&rs=1&p=0';
+    }
+    return u;
+  }
+
   const patterns = [
     /<media:content[^>]+url=["']([^"']+)["']/i,
     /<media:thumbnail[^>]+url=["']([^"']+)["']/i,
@@ -79,9 +93,9 @@ function parseFeed(xml, feed) {
     : [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(m => m[1]);
 
   const now = Date.now();
-  const maxAgeMs = 18 * 60 * 60 * 1000;
+  const maxAgeMs = 12 * 60 * 60 * 1000; // Sirf pichhle 12 ghante ki khabrein
 
-  for (const block of blocks.slice(0, 8)) {
+  for (const block of blocks.slice(0, 10)) {
     let rawTitle = decodeHtml(extractTag(block, 'title'));
     if (!rawTitle || rawTitle.length < 12) continue;
 
@@ -94,9 +108,19 @@ function parseFeed(xml, feed) {
     }
     if (!link) continue;
 
+    // Bing News redirect URL se asli article link nikalna
+    if (link.includes('bing.com/news/apiclick')) {
+      const um = link.match(/[?&]url=([^&]+)/i);
+      if (um) {
+        try { link = decodeURIComponent(um[1]); } catch {}
+      }
+    }
+
     let sourceName = feed.source;
+    const bingSrc = decodeHtml(extractTag(block, 'News:Source'));
     const srcTag = decodeHtml(extractTag(block, 'source'));
-    if (srcTag) sourceName = srcTag;
+    if (bingSrc) sourceName = bingSrc;
+    else if (srcTag) sourceName = srcTag;
 
     if (feed.url.includes('news.google.com') && rawTitle.includes(' - ')) {
       const parts = rawTitle.split(' - ');
@@ -108,8 +132,11 @@ function parseFeed(xml, feed) {
     }
 
     const rawDate = extractTag(block, 'pubDate') || extractTag(block, 'published') || extractTag(block, 'updated');
-    let pubTime = rawDate ? Date.parse(rawDate) : now;
-    if (Number.isNaN(pubTime) || pubTime > now) pubTime = now;
+    let pubTime = rawDate ? Date.parse(rawDate) : NaN;
+
+    // Bina date ya galat date wali khabron ko "now" nahi banayenge (taaki purane interviews upar na aayein)
+    if (Number.isNaN(pubTime)) continue;
+    if (pubTime > now + 5 * 60 * 1000) pubTime = now - 5 * 60 * 1000;
     if (now - pubTime > maxAgeMs) continue;
 
     const rawDesc = extractTag(block, 'description') || extractTag(block, 'media:description') || '';
@@ -144,10 +171,9 @@ function parseFeed(xml, feed) {
   return items;
 }
 
-// सख्त 3.5 सेकंड का हार्ड टाइमआउट (headers + body दोनों के लिए)
 async function fetchOne(feed) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3500);
+  const timer = setTimeout(() => controller.abort(), 4200);
   try {
     const res = await fetch(feed.url, {
       signal: controller.signal,
@@ -182,6 +208,7 @@ export default async function handler(req, res) {
       }
     }
 
+    // Sabse taaza breaking news (2m, 5m, 10m ago) sabse upar
     all.sort((a, b) => b.pubTime - a.pubTime);
 
     const seenTitle = new Set();
@@ -189,12 +216,12 @@ export default async function handler(req, res) {
     const balanced = [];
 
     for (const item of all) {
-      const titleKey = item.title.toLowerCase().replace(/[^a-z0-9\u0900-\u097F]/g, '').slice(0, 40);
+      const titleKey = item.title.toLowerCase().replace(/[^a-z0-9\u0900-\u097F]/g, '').slice(0, 38);
       if (seenTitle.has(titleKey)) continue;
 
       const srcKey = (item.source || 'other').toLowerCase();
       sourceCount[srcKey] = (sourceCount[srcKey] || 0) + 1;
-      if (sourceCount[srcKey] > 3) continue;
+      if (sourceCount[srcKey] > 3) continue; // Ek source se max 3 stories
 
       seenTitle.add(titleKey);
       balanced.push(item);
@@ -203,7 +230,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       updatedAt: Date.now(),
       count: balanced.length,
-      items: balanced.slice(0, 75)
+      items: balanced.slice(0, 80)
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Failed to fetch news', items: [] });
