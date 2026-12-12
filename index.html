@@ -102,7 +102,6 @@
     }
     canvas:active { cursor: grabbing; }
 
-    /* Real Photo Thumbnail Picker */
     .photo-strip {
       display: none; gap: 8px; overflow-x: auto; padding: 6px 2px 10px; margin-bottom: 6px;
     }
@@ -185,14 +184,14 @@
 
     <canvas id="xCanvas" width="1200" height="675"></canvas>
 
-    <!-- Verified Real Photo Thumbnails Strip -->
+    <!-- Real Photo Thumbnails Strip -->
     <div class="photo-strip" id="photoStrip"></div>
 
     <!-- Photo Search & Options -->
     <div class="control-box">
       <div class="field">
-        <label>Photo Search Keywords (नाम या टॉपिक लिखें — जैसे: Narendra Modi, Virat Kohli)</label>
-        <input type="text" id="photoKeywords" placeholder="जैसे: Narendra Modi, Virat Kohli, ISRO..." />
+        <label>Photo Search Keywords (नाम या टॉपिक लिखें — जैसे: Ritesh Agarwal OYO, Virat Kohli)</label>
+        <input type="text" id="photoKeywords" placeholder="जैसे: Ritesh Agarwal OYO, Narendra Modi, Virat Kohli..." />
       </div>
       <div class="field">
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -326,7 +325,6 @@
     renderCanvas();
   }
 
-  // कैनवास पर उंगली या माउस से सीधे फोटो खिसकाना
   (function setupCanvasDrag() {
     const canvas = document.getElementById('xCanvas');
     let dragging = false;
@@ -590,7 +588,6 @@
     tryNext();
   }
 
-  // 🔍 Verified Real Photos Search (4-8 असली फोटो थंबनेल में दिखाएगा)
   async function searchRealPhotos() {
     const manualKw = document.getElementById('photoKeywords').value.trim();
     const topic = activeStudioItem?.title || document.getElementById('xLine1').value.trim();
@@ -629,11 +626,10 @@
     } catch {}
 
     renderPhotoStrip([]);
-    studioStatus = 'Real photo nahi mili — Keyword chhota karein ya 🌐 Google Images kholein';
+    studioStatus = 'Real photo nahi mili — Keyword badlein ya 🌐 Google Images kholein';
     renderCanvas();
   }
 
-  // 🌐 सीधे फोन के ब्राउज़र में Google Images खोलना (100% रियल फोटो)
   function openGoogleImagesTab() {
     const kw = document.getElementById('photoKeywords').value.trim()
       || document.getElementById('xLine1').value.trim()
@@ -642,7 +638,6 @@
     window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(kw)}`, '_blank', 'noopener');
   }
 
-  // ✨ Optional AI Photo
   async function regenStudioPhoto() {
     const manualKw = document.getElementById('photoKeywords').value.trim();
     const topic = activeStudioItem?.title || document.getElementById('xLine1').value.trim();
@@ -691,6 +686,7 @@
     return cleanBody + footer;
   }
 
+  // HI / EN बटन दबाने पर पोस्ट + कार्ड हेडलाइन दोनों बदलेंगी
   function switchStudioLang(lang) {
     if (!activeStudioAi) return;
     const srcName = activeStudioItem?.source || '';
@@ -699,6 +695,11 @@
       document.getElementById('xTweetText').value = formatTweet(text, srcName);
       updateXLink();
     }
+    const l1 = lang === 'EN' ? (activeStudioAi.enLine1 || activeStudioAi.xLine1) : (activeStudioAi.hiLine1 || activeStudioAi.xLine1);
+    const l2 = lang === 'EN' ? (activeStudioAi.enLine2 || activeStudioAi.xLine2) : (activeStudioAi.hiLine2 || activeStudioAi.xLine2);
+    if (l1 !== undefined) document.getElementById('xLine1').value = l1 || '';
+    if (l2 !== undefined) document.getElementById('xLine2').value = l2 || '';
+    renderCanvas();
   }
 
   function openManualStudio() {
@@ -751,14 +752,15 @@
       activeStudioAi = data;
       activeStudioItem = {
         id: 'link_' + Date.now(),
-        title: data.extractedTitle || data.xLine1 || 'Breaking News',
+        title: data.extractedTitle || data.hiLine1 || 'Breaking News',
         summary: data.enSummary || data.hiSummary || '',
         link: url,
         source: data.source || ''
       };
 
-      document.getElementById('xLine1').value = data.xLine1 || '';
-      document.getElementById('xLine2').value = data.xLine2 || '';
+      // हमेशा हिंदी हेडलाइन डिफ़ॉल्ट सेट करें
+      document.getElementById('xLine1').value = data.hiLine1 || data.xLine1 || '';
+      document.getElementById('xLine2').value = data.hiLine2 || data.xLine2 || '';
       document.getElementById('photoKeywords').value = data.imageQuery || '';
       document.getElementById('xTweetText').value = formatTweet(data.hiSummary || data.enSummary, data.source);
       document.getElementById('studioLangSwitch').style.display = 'inline-flex';
@@ -798,8 +800,8 @@
 
     const words = item.title.split(' ');
     const mid = Math.ceil(words.length / 2);
-    document.getElementById('xLine1').value = ai?.xLine1 || words.slice(0, mid).join(' ').slice(0, 38);
-    document.getElementById('xLine2').value = ai?.xLine2 || words.slice(mid).join(' ').slice(0, 38);
+    document.getElementById('xLine1').value = ai?.hiLine1 || ai?.xLine1 || words.slice(0, mid).join(' ').slice(0, 38);
+    document.getElementById('xLine2').value = ai?.hiLine2 || ai?.xLine2 || words.slice(mid).join(' ').slice(0, 38);
     resetImageTransform();
 
     const srcName = item.source || 'News Desk';
@@ -954,6 +956,16 @@
     }
   }
 
+  // तुरंत Blob बनाने वाला सिंक्रोनस फंक्शन (ताकि Android Share Sheet कभी ब्लॉक न हो)
+  function canvasToBlobSync(canvas) {
+    const dataUrl = canvas.toDataURL('image/png');
+    const parts = dataUrl.split(',');
+    const bin = atob(parts[1]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: 'image/png' });
+  }
+
   function downloadCard() {
     try {
       const link = document.createElement('a');
@@ -967,42 +979,48 @@
 
   async function shareToX() {
     const text = document.getElementById('xTweetText').value;
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).catch(() => {});
-    }
-
     const canvas = document.getElementById('xCanvas');
+
     let blob;
     try {
-      blob = await new Promise((resolve, reject) => {
-        try {
-          canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Blob failed'))), 'image/png');
-        } catch (err) {
-          reject(err);
-        }
-      });
+      blob = canvasToBlobSync(canvas);
     } catch (e) {
+      if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
       alert('Text copy ho gaya hai! Is photo par site security lagi hai — dusri thumbnail ya Upload use karein.');
       return;
     }
 
-    const file = new File([blob], 'bharatsnap-card.png', { type: 'image/png' });
-    try {
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], text });
-        return;
-      }
-    } catch (e) {
-      if (e && e.name === 'AbortError') return;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).catch(() => {});
     }
 
+    const file = new File([blob], 'bharatsnap-card.png', { type: 'image/png' });
+
+    // 1. पहले फोटो + टेक्स्ट एक साथ डायरेक्ट शेयर करें
+    if (navigator.share) {
+      try {
+        await navigator.share({ files: [file], text });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+        // 2. अगर कुछ ब्राउज़र files+text साथ न लें, तो सिर्फ़ फोटो शेयर करें (टेक्स्ट पहले ही कॉपी है)
+        try {
+          await navigator.share({ files: [file] });
+          return;
+        } catch (e2) {
+          if (e2 && e2.name === 'AbortError') return;
+        }
+      }
+    }
+
+    // 3. अगर ब्राउज़र Direct Share बिल्कुल सपोर्ट न करे (जैसे कुछ इन-ऐप ब्राउज़र)
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.download = 'bharatsnap-card.png';
     link.href = url;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-    alert('Text copy ho gaya aur Photo download ho gayi hai! Ab X kholkar paste + attach kar dein.');
+    alert('Text copy ho gaya aur Photo download ho gayi! (Direct X share ke liye site ko Chrome mein kholein).');
   }
 
   function updateXLink() {
