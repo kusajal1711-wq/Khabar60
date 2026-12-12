@@ -54,19 +54,19 @@ export default async function handler(req, res) {
       const contextText = fullArticle.length > 150 ? fullArticle : summary;
 
       const prompt = `You are a senior Indian news editor for Khabar60.
-Write a COMPLETE, detailed news report in BOTH Hindi and English based on the article below.
-Rules:
-- Each report MUST be 220 to 280 words long with full details (Who, What, Where, When, Why, key quotes/numbers).
-- Never end with clickbait like "आइए जानते हैं" or "read more". Give the actual complete news.
+Write a COMPLETE, crisp news brief in BOTH Hindi and English for X (Twitter).
+STRICT Rules:
+- Each summary MUST be strictly between 180 and 220 CHARACTERS (around 35-42 words) — NOT more than 225 characters!
+- Give the full key news clearly in those 220 characters. Never use clickbait like "आइए जानते हैं".
 - NEVER use hashtags (#).
-- Do NOT use double quotes (") inside the text values (use single quotes if needed).
-- Also write a punchy 2-line headline for an X graphic card (max 38 chars per line).
+- Do NOT use double quotes (") inside text values.
+- Also write a punchy 2-line headline for a graphic card (max 36 chars per line).
 - Return ONLY valid JSON:
 {
-  "hiTitle": "Hindi headline",
-  "hiSummary": "Complete 220-280 word Hindi news report",
-  "enTitle": "English headline",
-  "enSummary": "Complete 220-280 word English news report",
+  "hiTitle": "Short Hindi headline",
+  "hiSummary": "Complete Hindi news in 180-220 characters",
+  "enTitle": "Short English headline",
+  "enSummary": "Complete English news in 180-220 characters",
   "xLine1": "Short line 1",
   "xLine2": "Short line 2"
 }
@@ -100,7 +100,6 @@ Article: ${contextText}`;
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
       };
 
-      // 1. पहले असली न्यूज़ लिंक से og:image निकालें
       if (link && !link.includes('news.google.com')) {
         try {
           const pageRes = await fetch(link, { headers, redirect: 'follow' });
@@ -115,7 +114,6 @@ Article: ${contextText}`;
         } catch (e) {}
       }
 
-      // 2. Gemini से खबर के 3-4 सटीक इंग्लिश कीवर्ड निकलवाएं (जैसे "Samsung Galaxy S27 Ultra" या "Imran Masood Congress")
       let searchQuery = title;
       try {
         const kRes = await fetch(
@@ -137,7 +135,6 @@ Article: ${contextText}`;
         if (kw) searchQuery = kw + ' news india';
       } catch (e) {}
 
-      // 3. इन सटीक इंग्लिश कीवर्ड से इंडियन न्यूज़ फोटो लाएं (फालतू साइट्स ब्लॉक करके)
       try {
         const q = encodeURIComponent(searchQuery);
         const searchRes = await fetch(
