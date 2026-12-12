@@ -21,17 +21,18 @@
       position: sticky; top: 0; z-index: 50;
       background: rgba(11, 11, 12, 0.94); backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
-    .brand { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 20px; letter-spacing: -0.5px; }
-    .brand span { background: var(--yellow); color: #000; padding: 2px 7px; border-radius: 6px; font-size: 16px; }
-    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .brand { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 19px; letter-spacing: -0.5px; }
+    .brand span { background: var(--yellow); color: #000; padding: 2px 7px; border-radius: 6px; font-size: 15px; }
+    .header-actions { display: flex; align-items: center; gap: 6px; }
     .btn {
       border: 1px solid var(--border); background: #1c1c21; color: var(--text);
-      padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600;
-      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+      padding: 7px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
     }
     .btn-yellow { background: var(--yellow); color: #000; border-color: var(--yellow); }
+    .btn-outline-yellow { border-color: var(--yellow); color: var(--yellow); background: rgba(255, 214, 0, 0.08); }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .filters {
@@ -86,9 +87,14 @@
     }
     .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .modal-head h2 { font-size: 17px; color: var(--yellow); }
+    .manual-panel {
+      background: #101014; border: 1px solid #353540; border-left: 3px solid var(--yellow);
+      border-radius: 10px; padding: 12px; margin-bottom: 12px; display: none;
+    }
+    .manual-panel.show { display: block; }
     canvas { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); display: block; margin-bottom: 12px; }
     .field { margin-bottom: 10px; }
-    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    .field label { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
     .field input[type="text"], .field textarea {
       width: 100%; background: #0e0e11; border: 1px solid var(--border); color: var(--text);
       padding: 8px 10px; border-radius: 8px; font-size: 13px;
@@ -105,6 +111,7 @@
 <header>
   <div class="brand">Bharat<span>Snap</span></div>
   <div class="header-actions">
+    <button class="btn btn-outline-yellow" onclick="openManualStudio()">⚡ Manual</button>
     <button class="btn" id="langBtn" onclick="toggleLang()">ALL</button>
     <button class="btn btn-yellow" id="refreshBtn" onclick="loadNews()">↻ Refresh</button>
   </div>
@@ -131,13 +138,28 @@
 <div class="modal-bg" id="studioModal">
   <div class="modal">
     <div class="modal-head">
-      <h2>BharatSnap Studio (Auto-Fit)</h2>
+      <h2 id="studioTitle">BharatSnap Studio</h2>
       <button class="btn" onclick="closeStudio()">✕ Close</button>
     </div>
+
+    <!-- Manual Breaking News Input Box -->
+    <div class="manual-panel" id="manualBox">
+      <div class="field">
+        <label>Paste Breaking News from X / Anywhere</label>
+        <textarea id="manualNewsInput" rows="3" placeholder="X से कोई भी ब्रेकिंग न्यूज़ यहाँ पेस्ट करें..."></textarea>
+      </div>
+      <div class="field-row" style="align-items:center;">
+        <div>
+          <input type="text" id="manualSourceInput" placeholder="Source (Optional: ANI, PTI, X)" />
+        </div>
+        <button class="btn btn-yellow" id="manualGenBtn" type="button" onclick="generateFromManual()" style="justify-content:center;padding:9px 12px;">✨ Auto-Generate Card</button>
+      </div>
+    </div>
+
     <canvas id="xCanvas" width="1200" height="675"></canvas>
 
     <div class="field">
-      <label>Crop Channel Logo (Zoom: <span id="zoomVal">1.00x</span>)</label>
+      <label><span>Crop Channel Logo (Zoom: <span id="zoomVal">1.00x</span>)</span></label>
       <input type="range" id="zoomSlider" min="1" max="1.6" step="0.02" value="1.00" oninput="renderCanvas()" />
     </div>
 
@@ -168,7 +190,13 @@
       </div>
     </div>
     <div class="field">
-      <label>X Post Text (<span id="charCount" style="color:#FFD600;">0/280</span>)</label>
+      <label>
+        <span>X Post Text (<span id="charCount" style="color:#FFD600;">0/280</span>)</span>
+        <span id="studioLangSwitch" style="display:none;gap:4px;">
+          <button class="btn" type="button" style="padding:2px 8px;font-size:11px;" onclick="switchStudioLang('HI')">HI</button>
+          <button class="btn" type="button" style="padding:2px 8px;font-size:11px;" onclick="switchStudioLang('EN')">EN</button>
+        </span>
+      </label>
       <textarea id="xTweetText" rows="5" oninput="updateXLink()"></textarea>
     </div>
 
@@ -187,10 +215,10 @@
   let aiCache = {};
   let imgCache = {};
   let activeStudioItem = null;
+  let activeStudioAi = null;
   let studioImgObj = null;
   let studioStatus = '';
 
-  // सेव किया हुआ BharatSnap लोगो लोड करें
   if (localStorage.getItem('bs_b1') !== null) document.getElementById('badge1').value = localStorage.getItem('bs_b1');
   if (localStorage.getItem('bs_b2') !== null) document.getElementById('badge2').value = localStorage.getItem('bs_b2');
   function saveBadge() {
@@ -212,7 +240,7 @@
     btn.disabled = true;
     status.textContent = 'Fetching live & viral news...';
     try {
-      const res = await fetch('/api/news');
+      const res = await fetch(`/api/news?_t=${Date.now()}`, { cache: 'no-store' });
       const data = await res.json();
       allItems = data.items || [];
       status.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
@@ -314,7 +342,7 @@
   }
 
   async function genImage(id, btn) {
-    const item = allItems.find(i => i.id === id);
+    const item = allItems.find(i => i.id === id) || activeStudioItem;
     if (!item) return '';
     if (btn) {
       btn.disabled = true;
@@ -324,12 +352,14 @@
       const res = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'image', title: item.title, link: item.link })
+        body: JSON.stringify({ action: 'image', title: item.title, link: item.link || '' })
       });
       const data = await res.json();
       if (data.error || !data.image) throw new Error(data.error || 'Photo not found');
-      imgCache[id] = data.image;
-      renderFeed();
+      if (allItems.some(i => i.id === id)) {
+        imgCache[id] = data.image;
+        renderFeed();
+      }
       return data.image;
     } catch (e) {
       if (btn) {
@@ -358,7 +388,7 @@
     let idx = 0;
     function tryNext() {
       if (idx >= urls.length) {
-        if (allowAiFallback && activeStudioItem) {
+        if (allowAiFallback && activeStudioItem && activeStudioItem.title) {
           regenStudioPhoto();
         } else {
           studioStatus = 'Photo load nahi hui — New AI Photo dabayein';
@@ -382,6 +412,12 @@
 
   async function regenStudioPhoto() {
     if (!activeStudioItem) return;
+    const topic = activeStudioItem.title || document.getElementById('manualNewsInput').value.trim() || document.getElementById('xLine1').value.trim();
+    if (!topic) {
+      alert('Pehle koi news ya headline likhein.');
+      return;
+    }
+    activeStudioItem.title = topic;
     studioImgObj = null;
     studioStatus = 'Generating AI Photo...';
     renderCanvas();
@@ -389,16 +425,130 @@
     if (newUrl) {
       loadStudioImage(newUrl, false);
     } else {
-      const q = encodeURIComponent(`realistic editorial news photo about ${activeStudioItem.title}, no text, no watermark`);
+      const q = encodeURIComponent(`realistic editorial news photo about ${topic}, no text, no watermark`);
       loadStudioImage(`https://image.pollinations.ai/prompt/${q}?width=1280&height=720&nologo=true&seed=${Date.now() % 9999}`, false);
     }
+  }
+
+  function formatTweet(body, sourceName) {
+    const cleanBody = (body || '').replace(/#\S+/g, '').trim();
+    const footer = sourceName ? `\n\nSource: ${sourceName}` : '';
+    const maxBody = 280 - footer.length;
+    if (cleanBody.length > maxBody) {
+      return cleanBody.slice(0, maxBody - 1).trim() + '…' + footer;
+    }
+    return cleanBody + footer;
+  }
+
+  function switchStudioLang(lang) {
+    if (!activeStudioAi) return;
+    const srcName = activeStudioItem?.source || '';
+    const text = lang === 'EN' ? activeStudioAi.enSummary : activeStudioAi.hiSummary;
+    if (text) {
+      document.getElementById('xTweetText').value = formatTweet(text, srcName);
+      updateXLink();
+    }
+  }
+
+  // ⚡ Manual Breaking Card Mode
+  function openManualStudio() {
+    activeStudioItem = { id: 'manual_' + Date.now(), title: '', summary: '', link: '', source: '' };
+    activeStudioAi = null;
+    studioImgObj = null;
+    studioStatus = 'News paste karke Auto-Generate dabayein';
+
+    document.getElementById('studioTitle').textContent = '⚡ Manual Breaking Card';
+    document.getElementById('manualBox').classList.add('show');
+    document.getElementById('manualNewsInput').value = '';
+    document.getElementById('manualSourceInput').value = '';
+    document.getElementById('xLine1').value = '';
+    document.getElementById('xLine2').value = '';
+    document.getElementById('xTweetText').value = '';
+    document.getElementById('zoomSlider').value = 1.00;
+    document.getElementById('studioLangSwitch').style.display = 'none';
+    updateXLink();
+
+    document.getElementById('studioModal').classList.add('open');
+    renderCanvas();
+  }
+
+  async function generateFromManual() {
+    const rawNews = document.getElementById('manualNewsInput').value.trim();
+    const srcName = document.getElementById('manualSourceInput').value.trim();
+    if (!rawNews) {
+      alert('Pehle X se koi breaking news paste karein.');
+      return;
+    }
+
+    const btn = document.getElementById('manualGenBtn');
+    btn.disabled = true;
+    btn.textContent = 'Generating...';
+
+    activeStudioItem = {
+      id: 'manual_' + Date.now(),
+      title: rawNews.slice(0, 140),
+      summary: rawNews,
+      link: '',
+      source: srcName
+    };
+    studioImgObj = null;
+    studioStatus = 'AI Card & Photo bana raha hai...';
+    renderCanvas();
+
+    try {
+      const [sumRes, imgRes] = await Promise.allSettled([
+        fetch('/api/ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'summarize', title: activeStudioItem.title, summary: rawNews, link: '' })
+        }).then(r => r.json()),
+        fetch('/api/ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'image', title: activeStudioItem.title, link: '' })
+        }).then(r => r.json())
+      ]);
+
+      if (sumRes.status === 'fulfilled' && sumRes.value && !sumRes.value.error) {
+        const ai = sumRes.value;
+        activeStudioAi = ai;
+        document.getElementById('xLine1').value = ai.xLine1 || rawNews.slice(0, 34);
+        document.getElementById('xLine2').value = ai.xLine2 || '';
+        document.getElementById('xTweetText').value = formatTweet(ai.hiSummary || rawNews, srcName);
+        document.getElementById('studioLangSwitch').style.display = 'inline-flex';
+        updateXLink();
+      } else {
+        const words = rawNews.split(/\s+/);
+        document.getElementById('xLine1').value = words.slice(0, 5).join(' ').slice(0, 36);
+        document.getElementById('xLine2').value = words.slice(5, 11).join(' ').slice(0, 36);
+        document.getElementById('xTweetText').value = formatTweet(rawNews, srcName);
+        updateXLink();
+      }
+
+      if (imgRes.status === 'fulfilled' && imgRes.value && imgRes.value.image) {
+        loadStudioImage(imgRes.value.image, false);
+      } else {
+        studioStatus = 'Photo nahi mili — Upload ya New AI Photo dabayein';
+        renderCanvas();
+      }
+    } catch (e) {
+      alert('Error: ' + e.message);
+    }
+
+    btn.disabled = false;
+    btn.textContent = '✨ Auto-Generate Card';
   }
 
   async function openStudio(id) {
     const item = allItems.find(i => i.id === id);
     if (!item) return;
     activeStudioItem = item;
-    const ai = aiCache[id];
+    const ai = aiCache[id] || null;
+    activeStudioAi = ai;
+
+    document.getElementById('studioTitle').textContent = 'BharatSnap Studio';
+    document.getElementById('manualBox').classList.remove('show');
+    document.getElementById('studioLangSwitch').style.display = ai ? 'inline-flex' : 'none';
 
     const words = item.title.split(' ');
     const mid = Math.ceil(words.length / 2);
@@ -407,13 +557,8 @@
     document.getElementById('zoomSlider').value = 1.00;
 
     const srcName = item.source || 'News Desk';
-    const footer = `\n\nSource: ${srcName}`;
-    const maxBody = 280 - footer.length;
-    let bodyText = (ai?.hiSummary || item.summary || item.title).replace(/#\S+/g, '').trim();
-    if (bodyText.length > maxBody) {
-      bodyText = bodyText.slice(0, maxBody - 1).trim() + '…';
-    }
-    document.getElementById('xTweetText').value = bodyText + footer;
+    const bodyText = ai?.hiSummary || item.summary || item.title;
+    document.getElementById('xTweetText').value = formatTweet(bodyText, srcName);
     updateXLink();
 
     studioImgObj = null;
@@ -517,7 +662,6 @@
         ctx.fillText(b2, startX + w1 + w2 / 2, startY + 37);
       }
 
-      // पतली तिरंगा पट्टी लोगो के ठीक नीचे
       const segW = totalW / 3;
       const barY = startY + boxH;
       const barH = 5;
