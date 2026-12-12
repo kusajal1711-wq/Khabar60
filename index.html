@@ -129,14 +129,14 @@
 <div class="modal-bg" id="studioModal">
   <div class="modal">
     <div class="modal-head">
-      <h2>X Post Studio (1080×1080)</h2>
+      <h2>X Post Studio (16:9)</h2>
       <button class="btn" onclick="closeStudio()">✕ Close</button>
     </div>
-    <canvas id="xCanvas" width="1080" height="1080"></canvas>
+    <canvas id="xCanvas" width="1200" height="675"></canvas>
 
     <div class="field">
-      <label>Crop Channel Logo (Zoom: <span id="zoomVal">1.08x</span>)</label>
-      <input type="range" id="zoomSlider" min="1" max="1.6" step="0.02" value="1.08" oninput="renderCanvas()" />
+      <label>Crop Channel Logo (Zoom: <span id="zoomVal">1.00x</span>)</label>
+      <input type="range" id="zoomSlider" min="1" max="1.6" step="0.02" value="1.00" oninput="renderCanvas()" />
     </div>
     <div class="field">
       <label>Headline Line 1 (Yellow)</label>
@@ -151,13 +151,14 @@
       <input type="file" accept="image/*" onchange="uploadStudioImg(event)" style="font-size:12px;color:#9ca3af;" />
     </div>
     <div class="field">
-      <label>X (Twitter) Post Text</label>
-      <textarea id="xTweetText" rows="6" oninput="updateXLink()"></textarea>
+      <label>X Post Text (<span id="charCount" style="color:#FFD600;">0/280</span>)</label>
+      <textarea id="xTweetText" rows="5" oninput="updateXLink()"></textarea>
     </div>
 
     <div class="studio-actions">
+      <button class="btn btn-yellow" onclick="shareToX()">📤 Share Photo + Copy Text</button>
       <button class="btn" onclick="downloadCard()">⬇ Download PNG</button>
-      <a class="btn btn-yellow" id="postXLink" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">Post on X ↗</a>
+      <a class="btn" id="postXLink" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">Text Only on X ↗</a>
     </div>
   </div>
 </div>
@@ -247,9 +248,9 @@
             <p class="summary">${item.summary}</p>
             ${ai ? `
               <div class="ai-box">
-                <strong>Hindi Full Report</strong>
+                <strong>Hindi Brief (X-Ready)</strong>
                 <div style="margin-bottom:8px;">${ai.hiSummary}</div>
-                <strong>English Full Report</strong>
+                <strong>English Brief (X-Ready)</strong>
                 <div>${ai.enSummary}</div>
               </div>
             ` : ''}
@@ -316,13 +317,18 @@
 
     const words = item.title.split(' ');
     const mid = Math.ceil(words.length / 2);
-    document.getElementById('xLine1').value = ai?.xLine1 || words.slice(0, mid).join(' ').slice(0, 42);
-    document.getElementById('xLine2').value = ai?.xLine2 || words.slice(mid).join(' ').slice(0, 42);
-    document.getElementById('zoomSlider').value = 1.08;
+    document.getElementById('xLine1').value = ai?.xLine1 || words.slice(0, mid).join(' ').slice(0, 38);
+    document.getElementById('xLine2').value = ai?.xLine2 || words.slice(mid).join(' ').slice(0, 38);
+    document.getElementById('zoomSlider').value = 1.00;
 
-    const cleanSummary = (ai?.hiSummary || item.summary).replace(/#\S+/g, '').trim();
     const srcName = item.source || 'News Desk';
-    document.getElementById('xTweetText').value = `${item.title}\n\n${cleanSummary}\n\nSource: ${srcName}`;
+    const footer = `\n\nSource: ${srcName}`;
+    const maxBody = 280 - footer.length;
+    let bodyText = (ai?.hiSummary || item.summary || item.title).replace(/#\S+/g, '').trim();
+    if (bodyText.length > maxBody) {
+      bodyText = bodyText.slice(0, maxBody - 1).trim() + '…';
+    }
+    document.getElementById('xTweetText').value = bodyText + footer;
     updateXLink();
 
     studioImgObj = null;
@@ -358,41 +364,42 @@
   function renderCanvas() {
     const canvas = document.getElementById('xCanvas');
     const ctx = canvas.getContext('2d');
+    const W = 1200, H = 675;
     const zoom = parseFloat(document.getElementById('zoomSlider').value);
     document.getElementById('zoomVal').textContent = zoom.toFixed(2) + 'x';
 
     ctx.fillStyle = '#0b0b0c';
-    ctx.fillRect(0, 0, 1080, 1080);
+    ctx.fillRect(0, 0, W, H);
 
     if (studioImgObj) {
-      const scale = Math.max(1080 / studioImgObj.width, 1080 / studioImgObj.height) * zoom;
+      const scale = Math.max(W / studioImgObj.width, H / studioImgObj.height) * zoom;
       const w = studioImgObj.width * scale;
       const h = studioImgObj.height * scale;
-      ctx.drawImage(studioImgObj, (1080 - w) / 2, (1080 - h) / 2, w, h);
+      ctx.drawImage(studioImgObj, (W - w) / 2, (H - h) / 2, w, h);
     }
 
-    const grad = ctx.createLinearGradient(0, 480, 0, 1080);
+    const grad = ctx.createLinearGradient(0, 340, 0, H);
     grad.addColorStop(0, 'rgba(0,0,0,0)');
     grad.addColorStop(0.55, 'rgba(0,0,0,0.82)');
     grad.addColorStop(1, 'rgba(0,0,0,0.97)');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 480, 1080, 600);
+    ctx.fillRect(0, 340, W, H - 340);
 
     ctx.fillStyle = '#FFD600';
-    ctx.fillRect(820, 44, 216, 56);
+    ctx.fillRect(960, 28, 210, 48);
     ctx.fillStyle = '#000000';
-    ctx.font = '900 32px sans-serif';
+    ctx.font = '900 28px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('KHABAR60', 928, 83);
+    ctx.fillText('KHABAR60', 1065, 62);
 
     const l1 = document.getElementById('xLine1').value.trim();
     const l2 = document.getElementById('xLine2').value.trim();
     ctx.textAlign = 'left';
-    ctx.font = '900 56px sans-serif';
+    ctx.font = '900 44px sans-serif';
     ctx.fillStyle = '#FFD600';
-    ctx.fillText(l1, 54, 910, 972);
+    ctx.fillText(l1, 44, 575, W - 88);
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(l2, 54, 986, 972);
+    ctx.fillText(l2, 44, 632, W - 88);
   }
 
   function downloadCard() {
@@ -406,8 +413,26 @@
     }
   }
 
+  async function shareToX() {
+    const text = document.getElementById('xTweetText').value;
+    try { await navigator.clipboard.writeText(text); } catch (e) {}
+    try {
+      const canvas = document.getElementById('xCanvas');
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      const file = new File([blob], 'khabar60-card.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], text });
+        return;
+      }
+    } catch (e) {}
+    alert('Text copy ho gaya hai! Ab Download PNG dabakar X par post karein.');
+  }
+
   function updateXLink() {
     const text = document.getElementById('xTweetText').value;
+    const counter = document.getElementById('charCount');
+    counter.textContent = `${text.length}/280`;
+    counter.style.color = text.length > 280 ? '#ef4444' : '#FFD600';
     document.getElementById('postXLink').href = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`;
   }
 
