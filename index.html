@@ -93,6 +93,8 @@
       width: 100%; background: #0e0e11; border: 1px solid var(--border); color: var(--text);
       padding: 8px 10px; border-radius: 8px; font-size: 13px;
     }
+    .field-row { display: flex; gap: 8px; }
+    .field-row > div { flex: 1; }
     .field input[type="range"] { width: 100%; accent-color: var(--yellow); }
     .studio-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .empty { text-align: center; padding: 40px 20px; color: var(--muted); }
@@ -138,6 +140,18 @@
       <label>Crop Channel Logo (Zoom: <span id="zoomVal">1.00x</span>)</label>
       <input type="range" id="zoomSlider" min="1" max="1.6" step="0.02" value="1.00" oninput="renderCanvas()" />
     </div>
+
+    <div class="field field-row">
+      <div>
+        <label>Logo Part 1 (White)</label>
+        <input type="text" id="badge1" value="KHABAR" oninput="renderCanvas()" />
+      </div>
+      <div>
+        <label>Logo Part 2 (Yellow)</label>
+        <input type="text" id="badge2" value="60" oninput="renderCanvas()" />
+      </div>
+    </div>
+
     <div class="field">
       <label>Headline Line 1 (Yellow)</label>
       <input type="text" id="xLine1" oninput="renderCanvas()" />
@@ -316,7 +330,6 @@
     }
   }
 
-  // 3-लेवल इमेज लोडर: कभी ब्लैक नहीं होगा
   function loadStudioImage(src) {
     if (!src) return;
     studioStatus = 'Loading photo...';
@@ -326,7 +339,7 @@
       ? [
           `https://wsrv.nl/?url=${encodeURIComponent(src)}&output=jpg`,
           `/api/ai?proxy=${encodeURIComponent(src)}`,
-          src
+          `https://corsproxy.io/?${encodeURIComponent(src)}`
         ]
       : [src];
 
@@ -339,9 +352,7 @@
       }
       const url = urls[idx++];
       const img = new Image();
-      if (url.includes('wsrv.nl') || url.startsWith('/api/')) {
-        img.crossOrigin = 'anonymous';
-      }
+      img.crossOrigin = 'anonymous';
       img.onload = () => {
         studioImgObj = img;
         studioStatus = '';
@@ -454,12 +465,34 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, gradStart, W, H - gradStart);
 
-    ctx.fillStyle = '#FFD600';
-    ctx.fillRect(W - 240, 28, 210, 48);
-    ctx.fillStyle = '#000000';
-    ctx.font = '900 28px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('KHABAR60', W - 135, 62);
+    // 2-Color Editable Top-Right Badge
+    const b1 = document.getElementById('badge1').value.trim();
+    const b2 = document.getElementById('badge2').value.trim();
+    if (b1 || b2) {
+      ctx.font = '900 30px sans-serif';
+      const padX = 16;
+      const w1 = b1 ? ctx.measureText(b1).width + padX * 2 : 0;
+      const w2 = b2 ? ctx.measureText(b2).width + padX * 2 : 0;
+      const totalW = w1 + w2;
+      const startX = W - totalW - 28;
+      const startY = 28;
+      const boxH = 52;
+
+      if (b1) {
+        ctx.fillStyle = 'rgba(11, 11, 12, 0.92)';
+        ctx.fillRect(startX, startY, w1, boxH);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.fillText(b1, startX + w1 / 2, startY + 37);
+      }
+      if (b2) {
+        ctx.fillStyle = '#FFD600';
+        ctx.fillRect(startX + w1, startY, w2, boxH);
+        ctx.fillStyle = '#000000';
+        ctx.textAlign = 'center';
+        ctx.fillText(b2, startX + w1 + w2 / 2, startY + 37);
+      }
+    }
 
     const l1 = document.getElementById('xLine1').value.trim();
     const l2 = document.getElementById('xLine2').value.trim();
@@ -484,16 +517,26 @@
 
   async function shareToX() {
     const text = document.getElementById('xTweetText').value;
-    try { await navigator.clipboard.writeText(text); } catch (e) {}
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
     try {
       const canvas = document.getElementById('xCanvas');
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      const blob = await new Promise((resolve, reject) => {
+        try {
+          canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Blob failed'))), 'image/png');
+        } catch (err) {
+          reject(err);
+        }
+      });
       const file = new File([blob], 'khabar60-card.png', { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      if (navigator.share) {
         await navigator.share({ files: [file], text });
         return;
       }
-    } catch (e) {}
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
     alert('Text copy ho gaya hai! Ab Download PNG dabakar X par post karein.');
   }
 
