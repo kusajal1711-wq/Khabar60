@@ -101,6 +101,23 @@
       display: block; margin-bottom: 10px; touch-action: none; cursor: grab;
     }
     canvas:active { cursor: grabbing; }
+
+    /* Real Photo Thumbnail Picker */
+    .photo-strip {
+      display: none; gap: 8px; overflow-x: auto; padding: 6px 2px 10px; margin-bottom: 6px;
+    }
+    .photo-strip.show { display: flex; }
+    .thumb-card {
+      position: relative; flex: 0 0 auto; width: 92px; height: 60px; border-radius: 8px;
+      overflow: hidden; border: 2px solid var(--border); cursor: pointer; background: #0e0e11;
+    }
+    .thumb-card.active { border-color: var(--yellow); }
+    .thumb-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb-badge {
+      position: absolute; bottom: 2px; right: 2px; background: rgba(0,0,0,0.8);
+      color: var(--yellow); font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 4px;
+    }
+
     .field { margin-bottom: 10px; }
     .field:last-child { margin-bottom: 0; }
     .field label { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
@@ -168,6 +185,25 @@
 
     <canvas id="xCanvas" width="1200" height="675"></canvas>
 
+    <!-- Verified Real Photo Thumbnails Strip -->
+    <div class="photo-strip" id="photoStrip"></div>
+
+    <!-- Photo Search & Options -->
+    <div class="control-box">
+      <div class="field">
+        <label>Photo Search Keywords (नाम या टॉपिक लिखें — जैसे: Narendra Modi, Virat Kohli)</label>
+        <input type="text" id="photoKeywords" placeholder="जैसे: Narendra Modi, Virat Kohli, ISRO..." />
+      </div>
+      <div class="field">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-yellow" type="button" onclick="searchRealPhotos()">🔍 Search Real Photos</button>
+          <button class="btn btn-outline-yellow" type="button" onclick="openGoogleImagesTab()">🌐 Google Images ↗</button>
+          <button class="btn" type="button" onclick="regenStudioPhoto()">✨ AI Photo</button>
+          <input type="file" accept="image/*" onchange="uploadStudioImg(event)" style="font-size:12px;color:#9ca3af;max-width:190px;" />
+        </div>
+      </div>
+    </div>
+
     <!-- Image Zoom & Position Controls -->
     <div class="control-box">
       <div class="field">
@@ -215,7 +251,7 @@
         <label>Headline Line 1 + Color</label>
         <div class="input-color-row">
           <input type="text" id="xLine1" oninput="renderCanvas()" />
-          <input type="color" id="color1" class="color-pick" value="#FFD600" oninput="saveHeadlineStyle(); renderCanvas()" title="Line 1 Color" />
+          <input type="color" id="color1" class="color-pick" value="#FFD600" oninput="saveHeadlineStyle(); renderCanvas()" />
         </div>
       </div>
 
@@ -223,22 +259,8 @@
         <label>Headline Line 2 + Color</label>
         <div class="input-color-row">
           <input type="text" id="xLine2" oninput="renderCanvas()" />
-          <input type="color" id="color2" class="color-pick" value="#FFFFFF" oninput="saveHeadlineStyle(); renderCanvas()" title="Line 2 Color" />
+          <input type="color" id="color2" class="color-pick" value="#FFFFFF" oninput="saveHeadlineStyle(); renderCanvas()" />
         </div>
-      </div>
-    </div>
-
-    <div class="field">
-      <label>Photo Search Keywords (Auto AI — Editable)</label>
-      <input type="text" id="photoKeywords" placeholder="AI अपने आप नाम और की-पॉइंट निकालेगा (जैसे: Virat Kohli India cricket)" oninput="googleSearchOffset = 0;" />
-    </div>
-
-    <div class="field">
-      <label>Photo Options (Agency / Google Real / AI / Upload)</label>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <button class="btn btn-outline-yellow" type="button" onclick="searchGoogleStudioPhoto()">🔍 Google Real Photo</button>
-        <button class="btn" type="button" onclick="regenStudioPhoto()">✨ New AI Photo</button>
-        <input type="file" accept="image/*" onchange="uploadStudioImg(event)" style="font-size:12px;color:#9ca3af;max-width:200px;" />
       </div>
     </div>
 
@@ -271,9 +293,7 @@
   let activeStudioAi = null;
   let studioImgObj = null;
   let studioStatus = '';
-  let googleSearchOffset = 0;
 
-  // सेव किए गए लोगो और हेडलाइन स्टाइल लोड करें
   if (localStorage.getItem('bs_b1') !== null) document.getElementById('badge1').value = localStorage.getItem('bs_b1');
   if (localStorage.getItem('bs_b2') !== null) document.getElementById('badge2').value = localStorage.getItem('bs_b2');
   if (localStorage.getItem('bs_fs') !== null) document.getElementById('fontSizeSlider').value = localStorage.getItem('bs_fs');
@@ -306,7 +326,7 @@
     renderCanvas();
   }
 
-  // कैनवास पर उंगली या माउस से सीधे फोटो खिसकाने का सपोर्ट
+  // कैनवास पर उंगली या माउस से सीधे फोटो खिसकाना
   (function setupCanvasDrag() {
     const canvas = document.getElementById('xCanvas');
     let dragging = false;
@@ -332,10 +352,8 @@
       const p = getPoint(e);
       const rect = canvas.getBoundingClientRect();
       const ratio = canvas.width / (rect.width || 1);
-      const nx = Math.max(-400, Math.min(400, Math.round(baseX + (p.x - startX) * ratio)));
-      const ny = Math.max(-400, Math.min(400, Math.round(baseY + (p.y - startY) * ratio)));
-      document.getElementById('posXSlider').value = nx;
-      document.getElementById('posYSlider').value = ny;
+      document.getElementById('posXSlider').value = Math.max(-400, Math.min(400, Math.round(baseX + (p.x - startX) * ratio)));
+      document.getElementById('posYSlider').value = Math.max(-400, Math.min(400, Math.round(baseY + (p.y - startY) * ratio)));
       renderCanvas();
     }
 
@@ -361,15 +379,16 @@
     const btn = document.getElementById('refreshBtn');
     const status = document.getElementById('statusText');
     btn.disabled = true;
-    status.textContent = 'Fetching live news from 20+ sources...';
+    status.textContent = 'Refreshing live news...';
     try {
       const res = await fetch(`/api/news?_t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       allItems = data.items || [];
-      status.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      status.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
       renderFeed();
     } catch (e) {
-      status.textContent = 'Error loading news. Try Refresh.';
+      status.textContent = `Refresh failed (${e.message}) — tap Refresh again`;
     }
     btn.disabled = false;
   }
@@ -464,7 +483,7 @@
     }
   }
 
-  async function genImage(id, btn, mode = 'auto', offset = 0) {
+  async function genImage(id, btn) {
     const item = allItems.find(i => i.id === id) || activeStudioItem;
     if (!item) return '';
     if (btn) {
@@ -481,18 +500,18 @@
           title: item.title,
           summary: item.summary || '',
           link: item.link || '',
-          mode,
-          offset,
-          searchQuery: ai?.imageQuery || '',
-          aiPrompt: ai?.aiPrompt || ''
+          mode: 'auto',
+          searchQuery: ai?.imageQuery || ''
         })
       });
       const data = await res.json();
-      if (data.error || !data.image) throw new Error(data.error || 'Photo not found');
       if (data.imageQuery && activeStudioItem && activeStudioItem.id === id) {
         document.getElementById('photoKeywords').value = data.imageQuery;
-        activeStudioItem.aiPrompt = data.aiPrompt || activeStudioItem.aiPrompt;
       }
+      if (data.photos && data.photos.length && activeStudioItem && activeStudioItem.id === id) {
+        renderPhotoStrip(data.photos);
+      }
+      if (!data.image) throw new Error('Real photo nahi mili');
       if (allItems.some(i => i.id === id)) {
         imgCache[id] = data.image;
         renderFeed();
@@ -500,15 +519,44 @@
       return data.image;
     } catch (e) {
       if (btn) {
-        alert('Image Error: ' + e.message);
         btn.disabled = false;
-        btn.textContent = '🔍 Fetch Real Photo';
+        btn.textContent = '🔍 Retry Real Photo';
       }
       return '';
     }
   }
 
-  function loadStudioImage(src, allowFallback = true) {
+  function renderPhotoStrip(photos) {
+    const strip = document.getElementById('photoStrip');
+    if (!photos || !photos.length) {
+      strip.innerHTML = '';
+      strip.classList.remove('show');
+      return;
+    }
+    strip.innerHTML = '';
+    photos.forEach((p, idx) => {
+      const card = document.createElement('div');
+      card.className = 'thumb-card' + (idx === 0 ? ' active' : '');
+      const img = document.createElement('img');
+      img.src = `https://wsrv.nl/?url=${encodeURIComponent(p.url)}&w=200&output=jpg`;
+      img.onerror = () => { img.src = `/api/ai?proxy=${encodeURIComponent(p.url)}`; };
+      const badge = document.createElement('span');
+      badge.className = 'thumb-badge';
+      badge.textContent = p.label || 'Real';
+      card.appendChild(img);
+      card.appendChild(badge);
+      card.onclick = () => {
+        strip.querySelectorAll('.thumb-card').forEach(c => c.classList.remove('active'));
+        card.classList.add('active');
+        resetImageTransform();
+        loadStudioImage(p.url);
+      };
+      strip.appendChild(card);
+    });
+    strip.classList.add('show');
+  }
+
+  function loadStudioImage(src) {
     if (!src) return;
     studioStatus = 'Loading photo...';
     renderCanvas();
@@ -524,12 +572,8 @@
     let idx = 0;
     function tryNext() {
       if (idx >= urls.length) {
-        if (allowFallback && activeStudioItem && activeStudioItem.title) {
-          searchGoogleStudioPhoto(true);
-        } else {
-          studioStatus = 'Photo load nahi hui — Google Real ya AI Photo dabayein';
-          renderCanvas();
-        }
+        studioStatus = 'Ye photo load nahi hui — dusri thumbnail ya Google Images use karein';
+        renderCanvas();
         return;
       }
       const step = urls[idx++];
@@ -546,18 +590,19 @@
     tryNext();
   }
 
-  async function searchGoogleStudioPhoto(isAutoFallback = false) {
+  // 🔍 Verified Real Photos Search (4-8 असली फोटो थंबनेल में दिखाएगा)
+  async function searchRealPhotos() {
     const manualKw = document.getElementById('photoKeywords').value.trim();
     const topic = activeStudioItem?.title || document.getElementById('xLine1').value.trim();
     const summary = activeStudioItem?.summary || document.getElementById('xTweetText').value.trim();
 
     if (!manualKw && !topic) {
-      alert('Pehle link daalein ya Photo Keywords likhein.');
+      alert('Pehle Photo Keywords box mein naam ya topic likhein.');
       return;
     }
 
     studioImgObj = null;
-    studioStatus = manualKw ? `Searching: "${manualKw}"...` : 'Extracting key names & searching Google...';
+    studioStatus = manualKw ? `Searching real photos: "${manualKw}"...` : 'Finding key names & real photos...';
     renderCanvas();
 
     try {
@@ -569,32 +614,35 @@
           title: topic,
           summary,
           mode: 'search',
-          offset: googleSearchOffset++,
-          searchQuery: manualKw,
-          aiPrompt: activeStudioAi?.aiPrompt || activeStudioItem?.aiPrompt || ''
+          searchQuery: manualKw
         })
       });
       const data = await res.json();
       if (data.imageQuery && !manualKw) {
         document.getElementById('photoKeywords').value = data.imageQuery;
       }
-      if (data.aiPrompt && activeStudioItem) {
-        activeStudioItem.aiPrompt = data.aiPrompt;
-      }
-      if (data.image) {
-        loadStudioImage(data.image, false);
+      if (data.photos && data.photos.length) {
+        renderPhotoStrip(data.photos);
+        loadStudioImage(data.photos[0].url);
         return;
       }
     } catch {}
 
-    if (isAutoFallback) {
-      regenStudioPhoto();
-    } else {
-      studioStatus = 'Real photo nahi mili — ✨ New AI Photo dabayein';
-      renderCanvas();
-    }
+    renderPhotoStrip([]);
+    studioStatus = 'Real photo nahi mili — Keyword chhota karein ya 🌐 Google Images kholein';
+    renderCanvas();
   }
 
+  // 🌐 सीधे फोन के ब्राउज़र में Google Images खोलना (100% रियल फोटो)
+  function openGoogleImagesTab() {
+    const kw = document.getElementById('photoKeywords').value.trim()
+      || document.getElementById('xLine1').value.trim()
+      || activeStudioItem?.title
+      || 'India latest news';
+    window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(kw)}`, '_blank', 'noopener');
+  }
+
+  // ✨ Optional AI Photo
   async function regenStudioPhoto() {
     const manualKw = document.getElementById('photoKeywords').value.trim();
     const topic = activeStudioItem?.title || document.getElementById('xLine1').value.trim();
@@ -606,7 +654,7 @@
     }
 
     studioImgObj = null;
-    studioStatus = 'Creating Smart AI News Photo...';
+    studioStatus = 'Creating AI News Photo...';
     renderCanvas();
 
     try {
@@ -619,23 +667,17 @@
           summary,
           mode: 'ai',
           searchQuery: manualKw,
-          aiPrompt: manualKw ? '' : (activeStudioAi?.aiPrompt || activeStudioItem?.aiPrompt || '')
+          aiPrompt: manualKw ? '' : (activeStudioAi?.aiPrompt || '')
         })
       });
       const data = await res.json();
-      if (data.imageQuery && !manualKw) {
-        document.getElementById('photoKeywords').value = data.imageQuery;
-      }
-      if (data.aiPrompt && activeStudioItem) {
-        activeStudioItem.aiPrompt = data.aiPrompt;
-      }
       if (data.image) {
-        loadStudioImage(data.image, false);
+        loadStudioImage(data.image);
         return;
       }
     } catch {}
 
-    studioStatus = 'AI photo fail hui — dobara try karein';
+    studioStatus = 'AI photo fail hui — 🔍 Search Real Photos ya Upload use karein';
     renderCanvas();
   }
 
@@ -663,7 +705,6 @@
     activeStudioItem = { id: 'link_' + Date.now(), title: '', summary: '', link: '', source: '' };
     activeStudioAi = null;
     studioImgObj = null;
-    googleSearchOffset = 0;
     studioStatus = 'Upar X / YouTube / News link paste karein';
 
     document.getElementById('studioTitle').textContent = '🔗 Link to BharatSnap Card';
@@ -674,6 +715,7 @@
     document.getElementById('xLine2').value = '';
     document.getElementById('xTweetText').value = '';
     document.getElementById('studioLangSwitch').style.display = 'none';
+    renderPhotoStrip([]);
     resetImageTransform();
     updateXLink();
 
@@ -692,9 +734,9 @@
     btn.disabled = true;
     btn.textContent = 'Reading Link & Making Card...';
     studioImgObj = null;
-    googleSearchOffset = 0;
+    renderPhotoStrip([]);
     resetImageTransform();
-    studioStatus = 'Link se news aur photo nikal raha hai...';
+    studioStatus = 'Link se news aur real photos nikal raha hai...';
     renderCanvas();
 
     try {
@@ -712,8 +754,7 @@
         title: data.extractedTitle || data.xLine1 || 'Breaking News',
         summary: data.enSummary || data.hiSummary || '',
         link: url,
-        source: data.source || '',
-        aiPrompt: data.aiPrompt || ''
+        source: data.source || ''
       };
 
       document.getElementById('xLine1').value = data.xLine1 || '';
@@ -723,10 +764,14 @@
       document.getElementById('studioLangSwitch').style.display = 'inline-flex';
       updateXLink();
 
-      if (data.image) {
-        loadStudioImage(data.image, true);
+      if (data.photos && data.photos.length) {
+        renderPhotoStrip(data.photos);
+        loadStudioImage(data.photos[0].url);
+      } else if (data.image) {
+        loadStudioImage(data.image);
       } else {
-        searchGoogleStudioPhoto(true);
+        studioStatus = 'Photo nahi mili — 🔍 Search Real Photos ya 🌐 Google Images dabayein';
+        renderCanvas();
       }
     } catch (e) {
       alert('Error: ' + e.message);
@@ -744,12 +789,12 @@
     activeStudioItem = item;
     const ai = aiCache[id] || null;
     activeStudioAi = ai;
-    googleSearchOffset = 0;
 
     document.getElementById('studioTitle').textContent = 'BharatSnap Studio';
     document.getElementById('manualBox').classList.remove('show');
     document.getElementById('studioLangSwitch').style.display = ai ? 'inline-flex' : 'none';
     document.getElementById('photoKeywords').value = ai?.imageQuery || '';
+    renderPhotoStrip([]);
 
     const words = item.title.split(' ');
     const mid = Math.ceil(words.length / 2);
@@ -769,11 +814,14 @@
 
     let src = imgCache[id] || item.image;
     if (src) {
-      loadStudioImage(src, true);
+      loadStudioImage(src);
     } else {
-      const fetched = await genImage(id, null, 'auto', 0);
-      if (fetched) loadStudioImage(fetched, true);
-      else searchGoogleStudioPhoto(true);
+      const fetched = await genImage(id, null);
+      if (fetched) loadStudioImage(fetched);
+      else {
+        studioStatus = 'Photo nahi mili — 🔍 Search Real Photos ya 🌐 Google Images dabayein';
+        renderCanvas();
+      }
     }
   }
 
@@ -848,7 +896,6 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, gradStart, W, H - gradStart);
 
-    // BharatSnap 2-Color Badge + Tricolor Bar
     const b1 = document.getElementById('badge1').value.trim();
     const b2 = document.getElementById('badge2').value.trim();
     if (b1 || b2) {
@@ -887,7 +934,6 @@
       ctx.fillRect(startX + segW * 2, barY, totalW - segW * 2, barH);
     }
 
-    // Dynamic Headline Size & Colors
     const l1 = document.getElementById('xLine1').value.trim();
     const l2 = document.getElementById('xLine2').value.trim();
     const lineGap = Math.round(fontSize * 1.28);
@@ -915,7 +961,7 @@
       link.href = document.getElementById('xCanvas').toDataURL('image/png');
       link.click();
     } catch (e) {
-      alert('Is photo par site security lagi hai. 🔍 Google Real Photo ya ✨ New AI Photo dabayein.');
+      alert('Is photo par site security lagi hai. Dusri thumbnail select karein ya Upload karein.');
     }
   }
 
@@ -936,7 +982,7 @@
         }
       });
     } catch (e) {
-      alert('Text copy ho gaya hai! Is photo par site security lagi hai — 🔍 Google Real Photo ya ✨ New AI Photo dabayein.');
+      alert('Text copy ho gaya hai! Is photo par site security lagi hai — dusri thumbnail ya Upload use karein.');
       return;
     }
 
