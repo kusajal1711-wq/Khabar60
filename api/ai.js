@@ -53,22 +53,24 @@ export default async function handler(req, res) {
       const fullArticle = await fetchArticleText(link);
       const contextText = fullArticle.length > 150 ? fullArticle : summary;
 
-      const prompt = `You are a senior Indian news editor for Khabar60.
-Write a COMPLETE, crisp news brief in BOTH Hindi and English for X (Twitter).
+      const prompt = `You are a viral Indian social media storyteller for Khabar60 on X (Twitter).
+Rewrite this story in BOTH Hindi and English in a fresh, sharp, conversational, and engaging style that hooks readers immediately.
 STRICT Rules:
+- DO NOT write like a boring traditional newspaper or TV news anchor. Make it punchy, relatable, and scroll-stopping!
+- NEVER mention ANY news agency, TV channel, or website name (like NDTV, Aaj Tak, ANI, PTI, Lallantop, Indian Express, Cricbuzz, etc.) anywhere in the text or headline.
 - Each summary MUST be strictly between 180 and 220 CHARACTERS (around 35-42 words) — NOT more than 225 characters!
-- Give the full key news clearly in those 220 characters. Never use clickbait like "आइए जानते हैं".
+- Deliver the complete key point clearly. Never use clickbait like "आइए जानते हैं".
 - NEVER use hashtags (#).
 - Do NOT use double quotes (") inside text values.
-- Also write a punchy 2-line headline for a graphic card (max 36 chars per line).
+- Also write a catchy 2-line headline for a graphic card (max 36 chars per line, no agency names).
 - Return ONLY valid JSON:
 {
-  "hiTitle": "Short Hindi headline",
-  "hiSummary": "Complete Hindi news in 180-220 characters",
-  "enTitle": "Short English headline",
-  "enSummary": "Complete English news in 180-220 characters",
-  "xLine1": "Short line 1",
-  "xLine2": "Short line 2"
+  "hiTitle": "Catchy Hindi headline",
+  "hiSummary": "Engaging conversational Hindi post in 180-220 characters",
+  "enTitle": "Catchy English headline",
+  "enSummary": "Engaging conversational English post in 180-220 characters",
+  "xLine1": "Punchy line 1",
+  "xLine2": "Punchy line 2"
 }
 
 Title: ${title}
@@ -115,6 +117,7 @@ Article: ${contextText}`;
       }
 
       let searchQuery = title;
+      let aiPrompt = `Realistic editorial Indian news photojournalism about ${title}, high contrast, sharp focus, no text, no watermark`;
       try {
         const kRes = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
@@ -124,15 +127,21 @@ Article: ${contextText}`;
             body: JSON.stringify({
               contents: [{
                 parts: [{
-                  text: `Extract 3 to 5 exact English search keywords (person name, brand, product, or place) to find a real news photo for this headline. Return ONLY the keywords, nothing else.\nHeadline: ${title}`
+                  text: `For this news headline, return ONLY valid JSON with 2 keys:
+1. "keywords": 3 to 5 exact English search keywords including any person/celebrity/politician name and topic.
+2. "prompt": A realistic 20-word English editorial photojournalism prompt clearly featuring the exact person(s) or subject mentioned in the headline, realistic photography, no text, no logos, no watermarks.
+
+Headline: ${title}`
                 }]
-              }]
+              }],
+              generationConfig: { responseMimeType: 'application/json' }
             })
           }
         );
         const kData = await kRes.json();
-        const kw = kData.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-        if (kw) searchQuery = kw + ' news india';
+        const parsed = safeParseJSON(kData.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+        if (parsed.keywords) searchQuery = parsed.keywords + ' news india';
+        if (parsed.prompt) aiPrompt = `${parsed.prompt}, realistic press photography, sharp focus, no text, no watermark`;
       } catch (e) {}
 
       try {
@@ -152,7 +161,28 @@ Article: ${contextText}`;
         }
       } catch (e) {}
 
-      return res.status(404).json({ error: 'Is khabar ki sahi photo nahi mili.' });
+      try {
+        const imgRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=${apiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              instances: [{ prompt: aiPrompt }],
+              parameters: { sampleCount: 1, aspectRatio: '16:9' }
+            })
+          }
+        );
+        const imgData = await imgRes.json();
+        const b64 = imgData.predictions?.[0]?.bytesBase64Encoded;
+        if (b64) {
+          return res.status(200).json({ image: `data:image/jpeg;base64,${b64}` });
+        }
+      } catch (e) {}
+
+      const encoded = encodeURIComponent(aiPrompt);
+      const fallbackUrl = `https://image.pollinations.ai/prompt/${encoded}?width=1280&height=720&nologo=true&seed=${Date.now() % 10000}`;
+      return res.status(200).json({ image: fallbackUrl });
     }
 
     return res.status(400).json({ error: 'Invalid action' });
