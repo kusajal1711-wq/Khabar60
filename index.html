@@ -142,7 +142,6 @@
       <button class="btn" onclick="closeStudio()">✕ Close</button>
     </div>
 
-    <!-- Link-to-Card Manual Box -->
     <div class="manual-panel" id="manualBox">
       <div class="field">
         <label>Paste X / YouTube / News Website Link</label>
@@ -177,13 +176,16 @@
       <label>Headline Line 2 (White)</label>
       <input type="text" id="xLine2" oninput="renderCanvas()" />
     </div>
+
     <div class="field">
-      <label>Photo Options</label>
+      <label>Photo Options (Agency / Google Real / AI / Upload)</label>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button class="btn btn-outline-yellow" type="button" onclick="searchGoogleStudioPhoto()">🔍 Google Real Photo</button>
         <button class="btn" type="button" onclick="regenStudioPhoto()">✨ New AI Photo</button>
-        <input type="file" accept="image/*" onchange="uploadStudioImg(event)" style="font-size:12px;color:#9ca3af;max-width:210px;" />
+        <input type="file" accept="image/*" onchange="uploadStudioImg(event)" style="font-size:12px;color:#9ca3af;max-width:200px;" />
       </div>
     </div>
+
     <div class="field">
       <label>
         <span>X Post Text (<span id="charCount" style="color:#FFD600;">0/280</span>)</span>
@@ -213,6 +215,7 @@
   let activeStudioAi = null;
   let studioImgObj = null;
   let studioStatus = '';
+  let googleSearchOffset = 0;
 
   if (localStorage.getItem('bs_b1') !== null) document.getElementById('badge1').value = localStorage.getItem('bs_b1');
   if (localStorage.getItem('bs_b2') !== null) document.getElementById('badge2').value = localStorage.getItem('bs_b2');
@@ -283,9 +286,9 @@
           <div class="media-box">
             ${imgUrl
               ? `<a href="${item.link}" target="_blank" rel="noopener noreferrer" style="width:100%;display:block;">
-                   <img src="${imgUrl}" alt="" loading="lazy" onerror="this.parentElement.innerHTML='<button class=\\'btn btn-yellow\\' onclick=\\'genImage(&quot;${item.id}&quot;, this)\\'>✨ Fetch Real Photo</button>'" />
+                   <img src="${imgUrl}" alt="" loading="lazy" onerror="this.parentElement.innerHTML='<button class=\\'btn btn-yellow\\' onclick=\\'genImage(&quot;${item.id}&quot;, this)\\'>🔍 Fetch Real Photo</button>'" />
                  </a>`
-              : `<button class="btn btn-yellow" onclick="genImage('${item.id}', this)">✨ Fetch Real Photo</button>`
+              : `<button class="btn btn-yellow" onclick="genImage('${item.id}', this)">🔍 Fetch Real Photo</button>`
             }
           </div>
           <div class="card-body">
@@ -336,7 +339,7 @@
     }
   }
 
-  async function genImage(id, btn) {
+  async function genImage(id, btn, mode = 'auto', offset = 0) {
     const item = allItems.find(i => i.id === id) || activeStudioItem;
     if (!item) return '';
     if (btn) {
@@ -347,7 +350,7 @@
       const res = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'image', title: item.title, link: item.link || '' })
+        body: JSON.stringify({ action: 'image', title: item.title, link: item.link || '', mode, offset })
       });
       const data = await res.json();
       if (data.error || !data.image) throw new Error(data.error || 'Photo not found');
@@ -360,13 +363,13 @@
       if (btn) {
         alert('Image Error: ' + e.message);
         btn.disabled = false;
-        btn.textContent = '✨ Fetch Real Photo';
+        btn.textContent = '🔍 Fetch Real Photo';
       }
       return '';
     }
   }
 
-  function loadStudioImage(src, allowAiFallback = true) {
+  function loadStudioImage(src, allowFallback = true) {
     if (!src) return;
     studioStatus = 'Loading photo...';
     renderCanvas();
@@ -375,18 +378,17 @@
       ? [
           { url: `https://wsrv.nl/?url=${encodeURIComponent(src)}&output=jpg`, cors: true },
           { url: `/api/ai?proxy=${encodeURIComponent(src)}`, cors: true },
-          { url: src, cors: true },
-          { url: src, cors: false }
+          { url: src, cors: true }
         ]
       : [{ url: src, cors: false }];
 
     let idx = 0;
     function tryNext() {
       if (idx >= urls.length) {
-        if (allowAiFallback && activeStudioItem && activeStudioItem.title) {
-          regenStudioPhoto();
+        if (allowFallback && activeStudioItem && activeStudioItem.title) {
+          searchGoogleStudioPhoto(true);
         } else {
-          studioStatus = 'Photo load nahi hui — New AI Photo dabayein';
+          studioStatus = 'Photo load nahi hui — Google Real ya AI Photo dabayein';
           renderCanvas();
         }
         return;
@@ -405,6 +407,42 @@
     tryNext();
   }
 
+  // 🔍 Google Real Photo Search Button (हर टैप पर नई रियल फोटो)
+  async function searchGoogleStudioPhoto(isAutoFallback = false) {
+    const topic = activeStudioItem?.title || document.getElementById('xLine1').value.trim();
+    if (!topic) {
+      alert('Pehle link daalein ya headline likhein.');
+      return;
+    }
+    if (!activeStudioItem) activeStudioItem = { id: 'tmp', title: topic, link: '' };
+    activeStudioItem.title = topic;
+
+    studioImgObj = null;
+    studioStatus = 'Searching Google for Real Photo...';
+    renderCanvas();
+
+    try {
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'image', title: topic, mode: 'search', offset: googleSearchOffset++ })
+      });
+      const data = await res.json();
+      if (data.image) {
+        loadStudioImage(data.image, false);
+        return;
+      }
+    } catch {}
+
+    if (isAutoFallback) {
+      regenStudioPhoto();
+    } else {
+      studioStatus = 'Real photo nahi mili — ✨ New AI Photo dabayein';
+      renderCanvas();
+    }
+  }
+
+  // ✨ New AI Photo Button
   async function regenStudioPhoto() {
     const topic = activeStudioItem?.title || document.getElementById('xLine1').value.trim();
     if (!topic) {
@@ -413,12 +451,13 @@
     }
     if (!activeStudioItem) activeStudioItem = { id: 'tmp', title: topic, link: '' };
     activeStudioItem.title = topic;
+
     studioImgObj = null;
     studioStatus = 'Generating AI Photo...';
     renderCanvas();
 
     const q = encodeURIComponent(`realistic editorial news photograph about ${topic}, photojournalism, no text, no watermark`);
-    loadStudioImage(`https://image.pollinations.ai/prompt/${q}?width=1280&height=720&nologo=true&seed=${Date.now() % 9999}`, false);
+    loadStudioImage(`https://image.pollinations.ai/prompt/${q}?width=1280&height=720&nologo=true&seed=${Date.now() % 99999}`, false);
   }
 
   function formatTweet(body, sourceName) {
@@ -441,11 +480,11 @@
     }
   }
 
-  // 🔗 Link-to-Card Mode
   function openManualStudio() {
     activeStudioItem = { id: 'link_' + Date.now(), title: '', summary: '', link: '', source: '' };
     activeStudioAi = null;
     studioImgObj = null;
+    googleSearchOffset = 0;
     studioStatus = 'Upar X / YouTube / News link paste karein';
 
     document.getElementById('studioTitle').textContent = '🔗 Link to BharatSnap Card';
@@ -473,6 +512,7 @@
     btn.disabled = true;
     btn.textContent = 'Reading Link & Making Card...';
     studioImgObj = null;
+    googleSearchOffset = 0;
     studioStatus = 'Link se news aur photo nikal raha hai...';
     renderCanvas();
 
@@ -502,7 +542,7 @@
       if (data.image) {
         loadStudioImage(data.image, true);
       } else {
-        regenStudioPhoto();
+        searchGoogleStudioPhoto(true);
       }
     } catch (e) {
       alert('Error: ' + e.message);
@@ -520,6 +560,7 @@
     activeStudioItem = item;
     const ai = aiCache[id] || null;
     activeStudioAi = ai;
+    googleSearchOffset = 0;
 
     document.getElementById('studioTitle').textContent = 'BharatSnap Studio';
     document.getElementById('manualBox').classList.remove('show');
@@ -545,9 +586,9 @@
     if (src) {
       loadStudioImage(src, true);
     } else {
-      const fetched = await genImage(id, null);
+      const fetched = await genImage(id, null, 'auto', 0);
       if (fetched) loadStudioImage(fetched, true);
-      else regenStudioPhoto();
+      else searchGoogleStudioPhoto(true);
     }
   }
 
@@ -666,7 +707,7 @@
       link.href = document.getElementById('xCanvas').toDataURL('image/png');
       link.click();
     } catch (e) {
-      alert('Is photo par site security lagi hai. ✨ New AI Photo dabakar download/share karein.');
+      alert('Is photo par site security lagi hai. 🔍 Google Real Photo ya ✨ New AI Photo dabayein.');
     }
   }
 
@@ -675,24 +716,39 @@
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text).catch(() => {});
     }
+
+    const canvas = document.getElementById('xCanvas');
+    let blob;
     try {
-      const canvas = document.getElementById('xCanvas');
-      const blob = await new Promise((resolve, reject) => {
+      blob = await new Promise((resolve, reject) => {
         try {
           canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Blob failed'))), 'image/png');
         } catch (err) {
           reject(err);
         }
       });
-      const file = new File([blob], 'bharatsnap-card.png', { type: 'image/png' });
-      if (navigator.share) {
+    } catch (e) {
+      alert('Text copy ho gaya hai! Is photo par site security lagi hai — 🔍 Google Real Photo ya ✨ New AI Photo dabayein.');
+      return;
+    }
+
+    const file = new File([blob], 'bharatsnap-card.png', { type: 'image/png' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], text });
         return;
       }
     } catch (e) {
       if (e && e.name === 'AbortError') return;
     }
-    alert('Text copy ho gaya hai! Is photo par site security lagi hai — ✨ New AI Photo ya Download PNG use karein.');
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = 'bharatsnap-card.png';
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    alert('Text copy ho gaya aur Photo download ho gayi hai! Ab X kholkar paste + attach kar dein.');
   }
 
   function updateXLink() {
