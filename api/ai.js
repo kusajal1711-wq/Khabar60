@@ -131,7 +131,7 @@ function isGoodPhotoUrl(u) {
   return true;
 }
 
-// 🔍 1. DuckDuckGo Real Image Search (सटीक कीवर्ड के लिए असली हाई-क्वालिटी फोटो)
+// 1. DuckDuckGo Real Image Search (Original aspect ratio — no forced crop)
 async function searchDuckDuckGoImages(query) {
   const found = [];
   try {
@@ -164,7 +164,7 @@ async function searchDuckDuckGoImages(query) {
   return found;
 }
 
-// 🔍 2. Bing News RSS → असली न्यूज़ आर्टिकल्स की High-Res og:image
+// 2. Bing News RSS — Real article photos without forced 16:9 crop
 async function searchNewsArticlePhotos(query) {
   const found = [];
   try {
@@ -191,13 +191,13 @@ async function searchNewsArticlePhotos(query) {
       if (thumbMatch) {
         let tUrl = decodeHtml(thumbMatch[1]);
         if (tUrl.includes('bing.com/th?id=')) {
-          tUrl = tUrl.replace(/&w=\d+/g, '').replace(/&h=\d+/g, '') + '&w=1000&h=600&c=7&rs=1&p=0';
+          // Forced crop (c=7 & fixed height) hataya — original ratio preserve rahega
+          tUrl = tUrl.replace(/&w=\d+/g, '').replace(/&h=\d+/g, '').replace(/&c=\d+/g, '') + '&w=1200';
         }
         if (isGoodPhotoUrl(tUrl)) fallbackThumbs.push({ url: tUrl, label: 'News' });
       }
     }
 
-    // टॉप 3 न्यूज़ आर्टिकल्स से असली हाई-रेज़ फोटो निकालें
     const ogResults = await Promise.allSettled(
       articleUrls.slice(0, 3).map(async u => {
         const html = await fetchTextSafe(u, 2500);
@@ -219,7 +219,7 @@ async function searchNewsArticlePhotos(query) {
   return found;
 }
 
-// 🔍 3. Wikipedia (केवल बैकअप — किसी नेता/खिलाड़ी/कंपनी के लिए)
+// 3. Wikipedia Backup
 async function searchWikiPhotos(query) {
   const found = [];
   try {
@@ -258,8 +258,8 @@ async function searchVerifiedRealPhotos(query) {
     }
   };
 
-  if (newsRes.status === 'fulfilled') addList(newsRes.value);
   if (ddgRes.status === 'fulfilled') addList(ddgRes.value);
+  if (newsRes.status === 'fulfilled') addList(newsRes.value);
 
   if (photos.length < 3) {
     const wiki = await searchWikiPhotos(cleanQ);
@@ -269,6 +269,7 @@ async function searchVerifiedRealPhotos(query) {
   return photos.slice(0, 8);
 }
 
+// Square 1080x1080 AI News Photo (Not YouTube thumbnail 16:9)
 function makeAiImageUrl(promptText) {
   const clean = (promptText || 'breaking news editorial photo India')
     .replace(/[^\w\s,.-]/g, ' ')
@@ -276,7 +277,7 @@ function makeAiImageUrl(promptText) {
     .trim()
     .slice(0, 180);
   const q = encodeURIComponent(`${clean}, realistic editorial photojournalism, crisp lighting, no text, no watermark`);
-  return `https://image.pollinations.ai/prompt/${q}?width=1280&height=720&nologo=true&seed=${Date.now() % 99999}`;
+  return `https://image.pollinations.ai/prompt/${q}?width=1080&height=1080&nologo=true&seed=${Date.now() % 99999}`;
 }
 
 async function getAvailableModels(apiKey) {
@@ -371,7 +372,6 @@ News Title: ${title}
 News Details: ${summary || title}`;
 
   const data = await runGeminiJson(prompt);
-  // डिफ़ॉल्ट xLine1/xLine2 हमेशा हिंदी में रहें
   data.xLine1 = data.hiLine1 || data.enLine1 || '';
   data.xLine2 = data.hiLine2 || data.enLine2 || '';
   return data;
