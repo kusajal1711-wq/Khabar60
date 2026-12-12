@@ -98,8 +98,9 @@
     }
 
     canvas {
-      width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border);
-      display: block; margin-bottom: 10px; touch-action: none; cursor: grab; background: #0b0b0c;
+      width: 100%; height: auto; max-height: 520px; object-fit: contain;
+      border-radius: 10px; border: 1px solid var(--border);
+      display: block; margin: 0 auto 10px; touch-action: none; cursor: grab; background: #0b0b0c;
     }
     canvas:active { cursor: grabbing; }
 
@@ -174,7 +175,7 @@
 <div class="modal-bg" id="studioModal">
   <div class="modal">
     <div class="modal-head">
-      <h2 id="studioTitle">BharatSnap Studio</h2>
+      <h2 id="studioTitle">BharatSnap Studio (Free Size)</h2>
       <button class="btn" onclick="closeStudio()">✕ Close</button>
     </div>
 
@@ -186,7 +187,7 @@
       <button class="btn btn-yellow" id="manualGenBtn" type="button" onclick="generateFromLink()" style="width:100%;justify-content:center;padding:9px;">✨ Fetch Link & Make BharatSnap Card</button>
     </div>
 
-    <canvas id="xCanvas" width="1200" height="675"></canvas>
+    <canvas id="xCanvas" width="1080" height="1080"></canvas>
 
     <!-- Real Photo Thumbnails Strip -->
     <div class="photo-strip" id="photoStrip"></div>
@@ -214,7 +215,7 @@
           <span>Image Zoom: <span id="zoomVal" style="color:#FFD600;">1.00x</span> (Photo par drag bhi kar sakte hain)</span>
           <button class="btn btn-xs" type="button" onclick="resetImageTransform()">↺ Reset</button>
         </label>
-        <input type="range" id="zoomSlider" min="1" max="2.2" step="0.02" value="1.00" oninput="renderCanvas()" />
+        <input type="range" id="zoomSlider" min="0.5" max="2.2" step="0.02" value="1.00" oninput="renderCanvas()" />
       </div>
       <div class="field-row">
         <div class="field">
@@ -796,7 +797,7 @@
     const ai = aiCache[id] || null;
     activeStudioAi = ai;
 
-    document.getElementById('studioTitle').textContent = 'BharatSnap Studio';
+    document.getElementById('studioTitle').textContent = 'BharatSnap Studio (Free Size)';
     document.getElementById('manualBox').classList.remove('show');
     document.getElementById('studioLangSwitch').style.display = ai ? 'inline-flex' : 'none';
     document.getElementById('photoKeywords').value = ai?.imageQuery || '';
@@ -856,11 +857,12 @@
     const canvas = document.getElementById('xCanvas');
     const ctx = canvas.getContext('2d');
     const W = 1200;
-    let H = 675;
+    let H = 1080;
 
+    // 100% Free Size — har photo (gallery, search ya news) apne exact natural ratio mein fit hogi
     if (studioImgObj && studioImgObj.width > 0 && studioImgObj.height > 0) {
       H = Math.round(W * (studioImgObj.height / studioImgObj.width));
-      H = Math.max(540, Math.min(1500, H));
+      H = Math.max(360, Math.min(2400, H));
     }
 
     canvas.width = W;
@@ -882,7 +884,8 @@
     ctx.fillRect(0, 0, W, H);
 
     if (studioImgObj) {
-      const scale = Math.max(W / studioImgObj.width, H / studioImgObj.height) * zoom;
+      // Exact fit scale — zoom 1.00x par ek bhi pixel nahi katega
+      const scale = Math.min(W / studioImgObj.width, H / studioImgObj.height) * zoom;
       const w = studioImgObj.width * scale;
       const h = studioImgObj.height * scale;
       ctx.drawImage(studioImgObj, (W - w) / 2 + posX, (H - h) / 2 + posY, w, h);
