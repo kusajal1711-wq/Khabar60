@@ -1,3 +1,5 @@
+let cachedModel = '';
+
 function decodeHtml(str = '') {
   return str
     .replace(/&amp;/g, '&')
@@ -45,7 +47,6 @@ async function extractFromUrl(rawUrl) {
       }
     } catch {}
 
-    // Fallback: Twitter oEmbed
     try {
       const oe = await fetch(`https://publish.twitter.com/oembed?url=${encodeURIComponent(url)}`);
       if (oe.ok) {
@@ -95,7 +96,6 @@ async function extractFromUrl(rawUrl) {
       const siteName = getMeta(html, 'og:site_name');
       if (siteName) result.source = siteName;
 
-      // आर्टिकल के पहले 4 पैराग्राफ निकालें
       const paras = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
         .map(m => decodeHtml(m[1]))
         .filter(p => p.length > 45 && !/cookie|subscribe|sign in|copyright/i.test(p))
@@ -109,6 +109,118 @@ async function extractFromUrl(rawUrl) {
   } catch {}
 
   return result;
+}
+
+function isGoodPhotoUrl(u) {
+  if (!u || !u.startsWith('http')) return false;
+  if (/gstatic\.com|googleusercontent\.com\/news|logo|favicon|sprite|avatar|emoji|svg|1x1|pixel|blank|ytimg\.com\/vi\/default/i.test(u)) return false;
+  return true;
+}
+
+// 🔍 Google + Bing से खबर से जुड़ी असली फोटो ढूंढना
+async function searchRealPhotos(query) {
+  const cleanQ = (query || '').replace(/[^\w\s\u0900-\u097F-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
+  if (!cleanQ) return [];
+
+  const found = [];
+  const add = url => {
+    const clean = (url || '').replace(/\\u003d/g, '=').replace(/\\u0026/g, '&').replace(/&amp;/g, '&').trim();
+    if (isGoodPhotoUrl(clean) && !found.includes(clean)) found.push(clean);
+  };
+
+  const headers = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+    'Accept-Language': 'en-IN,en;q=0.9,hi;q=0.8'
+  };
+
+  await Promise.allSettled([
+    // 1. Google Images Search
+    (async () => {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 4000);
+      try {
+        const res = await fetch(`https://www.google.com/search?tbm=isch&hl=en&gl=IN&q=${encodeURIComponent(cleanQ + ' news')}`, {
+          headers,
+          signal: ctrl.signal
+        });
+        clearTimeout(t);
+        if (!res.ok) return;
+        const html = await res.text();
+        const matches = html.matchAll(/\["(https?:\/\/[^"]+\.(?:jpg\vert{}jpeg\vert{}png\vert{}webp)(?:\?[^"]*)?)",\s*\d+,\s*\d+\]/gi);
+        for (const m of matches) {
+          add(m[1]);
+          if (found.length >= 6) break;
+        }
+      } catch {
+        clearTimeout(t);
+      }
+    })(),
+
+    // 2. Bing Images Search (Backup — बहुत भरोसेमंद)
+    (async () => {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 4000);
+      try {
+        const res = await fetch(`https://www.bing.com/images/search?q=${encodeURIComponent(cleanQ + ' news')}&qft=+filterui:imagesize-large`, {
+          headers,
+          signal: ctrl.signal
+        });
+        clearTimeout(t);
+        if (!res.ok) return;
+        const html = await res.text();
+        const matches = html.matchAll(/murl&quot;:&quot;(https?:\/\/[^&]+)&quot;/gi);
+        for (const m of matches) {
+          add(m[1]);
+          if (found.length >= 10) break;
+        }
+      } catch {
+        clearTimeout(t);
+      }
+    })()
+  ]);
+
+  return found;
+}
+
+function makeAiImageUrl(title) {
+  const q = encodeURIComponent(`realistic editorial news photograph about ${title}, photojournalism style, dramatic lighting, no text, no watermark`);
+  return `https://image.pollinations.ai/prompt/${q}?width=1280&height=720&nologo=true&seed=${Date.now() % 99999}`;
+}
+
+async function getAvailableModels(apiKey) {
+  const candidates = [];
+  if (cachedModel) candidates.push(cachedModel);
+
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+    if (res.ok) {
+      const data = await res.json();
+      const valid = (data.models || [])
+        .filter(m =>
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent') &&
+          /gemini/i.test(m.name) &&
+          !/embedding|tts|image|audio|vision|robotics|computer-use/i.test(m.name)
+        )
+        .map(m => m.name.replace(/^models\//, ''));
+
+      valid.sort((a, b) => {
+        const aFlash = /flash/i.test(a) ? 1 : 0;
+        const bFlash = /flash/i.test(b) ? 1 : 0;
+        if (bFlash !== aFlash) return bFlash - aFlash;
+        return b.localeCompare(a);
+      });
+
+      for (const m of valid) {
+        if (!candidates.includes(m)) candidates.push(m);
+      }
+    }
+  } catch {}
+
+  for (const fb of ['gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-3-flash-preview']) {
+    if (!candidates.includes(fb)) candidates.push(fb);
+  }
+  return candidates.slice(0, 6);
 }
 
 async function callGemini(title, summary) {
@@ -127,25 +239,38 @@ Given the news below, return ONLY valid JSON with these 4 keys:
 News Title: ${title}
 News Details: ${summary || title}`;
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.4 }
-    })
-  });
+  const models = await getAvailableModels(apiKey);
+  let lastErr = 'No working Gemini model found';
 
-  if (!res.ok) {
+  for (const model of models) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.4 }
+      })
+    });
+
+    if (res.ok) {
+      cachedModel = model;
+      const data = await res.json();
+      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+      return JSON.parse(cleaned);
+    }
+
     const errText = await res.text();
-    throw new Error(`Gemini API Error (${res.status}): ${errText.slice(0, 120)}`);
+    lastErr = `Gemini (${model}) ${res.status}: ${errText.slice(0, 120)}`;
+    if (res.status === 404 || res.status === 400 || res.status === 429) {
+      if (cachedModel === model) cachedModel = '';
+      continue;
+    }
+    throw new Error(lastErr);
   }
 
-  const data = await res.json();
-  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-  const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-  return JSON.parse(cleaned);
+  throw new Error(lastErr);
 }
 
 export default async function handler(req, res) {
@@ -172,10 +297,9 @@ export default async function handler(req, res) {
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const { action, title = '', summary = '', link = '', url = '' } = req.body || {};
+  const { action, title = '', summary = '', link = '', url = '', mode = 'auto', offset = 0 } = req.body || {};
 
   try {
-    // ⚡ नया Action: किसी भी X / YouTube / News लिंक से पूरा कार्ड बनाना
     if (action === 'from_url') {
       if (!url) return res.status(400).json({ error: 'Link daalein' });
       const extracted = await extractFromUrl(url);
@@ -183,9 +307,17 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Is link se news read nahi ho paayi (site ne block kiya hai).' });
       }
       const ai = await callGemini(extracted.title || extracted.text.slice(0, 120), extracted.text);
+
+      // 1. पहले लिंक की अपनी फोटो, 2. न मिले तो Google रियल फोटो, 3. वरना AI फोटो
+      let finalImg = extracted.image || '';
+      if (!finalImg) {
+        const realImgs = await searchRealPhotos(extracted.title || ai.xLine1 || '');
+        if (realImgs.length) finalImg = realImgs[0];
+      }
+
       return res.status(200).json({
         ...ai,
-        image: extracted.image || '',
+        image: finalImg,
         source: extracted.source || '',
         extractedTitle: extracted.title || ''
       });
@@ -197,16 +329,31 @@ export default async function handler(req, res) {
     }
 
     if (action === 'image') {
-      // पहले असली लिंक से og:image ढूंढें
+      // AI-Only मोड
+      if (mode === 'ai') {
+        return res.status(200).json({ image: makeAiImageUrl(title), type: 'ai' });
+      }
+
+      // Google/Web Real Photo Search मोड
+      if (mode === 'search') {
+        const photos = await searchRealPhotos(title);
+        if (photos.length) {
+          const picked = photos[offset % photos.length];
+          return res.status(200).json({ image: picked, type: 'google', total: photos.length });
+        }
+        return res.status(200).json({ image: makeAiImageUrl(title), type: 'ai_fallback' });
+      }
+
+      // Auto मोड: 1. एजेंसी लिंक की फोटो → 2. Google रियल फोटो → 3. AI फोटो
       if (link && link.startsWith('http')) {
         const ext = await extractFromUrl(link);
-        if (ext.image) return res.status(200).json({ image: ext.image });
+        if (ext.image) return res.status(200).json({ image: ext.image, type: 'agency' });
       }
-      // न मिले तो क्लीन AI एडिटोरियल फोटो
-      const q = encodeURIComponent(`realistic editorial news photograph about ${title}, photojournalism style, dramatic lighting, no text, no watermark`);
-      return res.status(200).json({
-        image: `https://image.pollinations.ai/prompt/${q}?width=1280&height=720&nologo=true&seed=${Date.now() % 9999}`
-      });
+      const photos = await searchRealPhotos(title);
+      if (photos.length) {
+        return res.status(200).json({ image: photos[0], type: 'google' });
+      }
+      return res.status(200).json({ image: makeAiImageUrl(title), type: 'ai' });
     }
 
     return res.status(400).json({ error: 'Unknown action' });
