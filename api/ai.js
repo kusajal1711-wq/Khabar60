@@ -24,7 +24,6 @@ async function extractFromUrl(rawUrl) {
   const url = rawUrl.trim();
   const result = { title: '', text: '', image: '', source: '' };
 
-  // 1. X / Twitter पोस्ट लिंक
   const xMatch = url.match(/(?:x\.com|twitter\.com)\/([A-Za-z0-9_]+)\/status\/(\d+)/i);
   if (xMatch) {
     const [, user, tweetId] = xMatch;
@@ -60,7 +59,6 @@ async function extractFromUrl(rawUrl) {
     return result;
   }
 
-  // 2. YouTube वीडियो लिंक
   const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
   if (ytMatch) {
     const vid = ytMatch[1];
@@ -78,7 +76,6 @@ async function extractFromUrl(rawUrl) {
     return result;
   }
 
-  // 3. कोई भी न्यूज़ वेबसाइट लिंक
   try {
     const host = new URL(url).hostname.replace(/^www\./, '');
     result.source = host.split('.')[0].toUpperCase();
@@ -113,13 +110,15 @@ async function extractFromUrl(rawUrl) {
 
 function isGoodPhotoUrl(u) {
   if (!u || !u.startsWith('http')) return false;
-  if (/gstatic\.com|googleusercontent\.com\/news|logo|favicon|sprite|avatar|emoji|svg|1x1|pixel|blank|ytimg\.com\/vi\/default/i.test(u)) return false;
+  if (/gstatic\.com|googleusercontent\.com\/news|shutterstock|gettyimages|alamy|istockphoto|dreamstime|123rf|depositphotos|vecteezy|freepik|logo|favicon|sprite|avatar|emoji|\.svg|1x1|pixel|blank|ytimg\.com\/vi\/default/i.test(u)) {
+    return false;
+  }
   return true;
 }
 
-// 🔍 Google + Bing से खबर से जुड़ी असली फोटो ढूंढना
+// 🔍 सटीक कीवर्ड्स से Google + Bing पर असली न्यूज़ फोटो ढूंढना
 async function searchRealPhotos(query) {
-  const cleanQ = (query || '').replace(/[^\w\s\u0900-\u097F-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
+  const cleanQ = (query || '').replace(/[^\w\s-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
   if (!cleanQ) return [];
 
   const found = [];
@@ -130,38 +129,39 @@ async function searchRealPhotos(query) {
 
   const headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
-    'Accept-Language': 'en-IN,en;q=0.9,hi;q=0.8'
+    'Accept-Language': 'en-IN,en;q=0.9'
   };
 
   await Promise.allSettled([
     // 1. Google Images Search
     (async () => {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 4000);
+      const t = setTimeout(() => ctrl.abort(), 4500);
       try {
-        const res = await fetch(`https://www.google.com/search?tbm=isch&hl=en&gl=IN&q=${encodeURIComponent(cleanQ + ' news')}`, {
+        const res = await fetch(`https://www.google.com/search?tbm=isch&hl=en&gl=IN&q=${encodeURIComponent(cleanQ)}`, {
           headers,
           signal: ctrl.signal
         });
         clearTimeout(t);
         if (!res.ok) return;
         const html = await res.text();
-        const matches = html.matchAll(/\["(https?:\/\/[^"]+\.(?:jpg\vert{}jpeg\vert{}png\vert{}webp)(?:\?[^"]*)?)",\s*\d+,\s*\d+\]/gi);
+        const matches = html.matchAll(/\["(https?:\/\/[^"]+\.(?:jpg|jpeg|png|webp)(?:\?[^"]*)?)",\s*(\d+),\s*(\d+)\]/gi);
         for (const m of matches) {
-          add(m[1]);
-          if (found.length >= 6) break;
+          const w = parseInt(m[3] || '0', 10);
+          if (w >= 400 || w === 0) add(m[1]);
+          if (found.length >= 8) break;
         }
       } catch {
         clearTimeout(t);
       }
     })(),
 
-    // 2. Bing Images Search (Backup — बहुत भरोसेमंद)
+    // 2. Bing Images Search (Large + Wide Editorial Photos)
     (async () => {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 4000);
+      const t = setTimeout(() => ctrl.abort(), 4500);
       try {
-        const res = await fetch(`https://www.bing.com/images/search?q=${encodeURIComponent(cleanQ + ' news')}&qft=+filterui:imagesize-large`, {
+        const res = await fetch(`https://www.bing.com/images/search?q=${encodeURIComponent(cleanQ)}&qft=+filterui:imagesize-large+filterui:aspect-wide`, {
           headers,
           signal: ctrl.signal
         });
@@ -171,7 +171,7 @@ async function searchRealPhotos(query) {
         const matches = html.matchAll(/murl&quot;:&quot;(https?:\/\/[^&]+)&quot;/gi);
         for (const m of matches) {
           add(m[1]);
-          if (found.length >= 10) break;
+          if (found.length >= 12) break;
         }
       } catch {
         clearTimeout(t);
@@ -182,8 +182,13 @@ async function searchRealPhotos(query) {
   return found;
 }
 
-function makeAiImageUrl(title) {
-  const q = encodeURIComponent(`realistic editorial news photograph about ${title}, photojournalism style, dramatic lighting, no text, no watermark`);
+function makeAiImageUrl(promptText) {
+  const clean = (promptText || 'breaking news editorial photo India')
+    .replace(/[^\w\s,.-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 180);
+  const q = encodeURIComponent(`${clean}, realistic editorial photojournalism, crisp lighting, no text, no watermark, no logo`);
   return `https://image.pollinations.ai/prompt/${q}?width=1280&height=720&nologo=true&seed=${Date.now() % 99999}`;
 }
 
@@ -223,21 +228,9 @@ async function getAvailableModels(apiKey) {
   return candidates.slice(0, 6);
 }
 
-async function callGemini(title, summary) {
+async function runGeminiJson(prompt) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   if (!apiKey) throw new Error('GEMINI_API_KEY missing in Vercel Environment Variables');
-
-  const prompt = `You are the editor of BharatSnap, a fast, sharp, non-traditional Indian news brand on X (Twitter).
-Given the news below, return ONLY valid JSON with these 4 keys:
-{
-  "hiSummary": "230 to 255 characters punchy Hindi X post. Conversational, sharp, factual, NO agency phrasing like 'रिपोर्ट के मुताबिक' or 'सूत्रों के अनुसार', NO hashtags, NO clickbait.",
-  "enSummary": "230 to 255 characters punchy English X post. Sharp, factual, conversational, NO hashtags, NO clickbait.",
-  "xLine1": "Short bold headline line 1 (max 28 chars, Hindi or English matching main topic)",
-  "xLine2": "Short bold headline line 2 (max 28 chars)"
-}
-
-News Title: ${title}
-News Details: ${summary || title}`;
 
   const models = await getAvailableModels(apiKey);
   let lastErr = 'No working Gemini model found';
@@ -249,7 +242,7 @@ News Details: ${summary || title}`;
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.4 }
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.3 }
       })
     });
 
@@ -273,13 +266,53 @@ News Details: ${summary || title}`;
   throw new Error(lastErr);
 }
 
+async function callGemini(title, summary) {
+  const prompt = `You are the editor of BharatSnap, a fast, sharp Indian news brand on X (Twitter).
+Given the news below, return ONLY valid JSON with these 6 keys:
+{
+  "hiSummary": "230 to 255 characters punchy Hindi X post. Conversational, sharp, factual, NO agency phrasing like 'रिपोर्ट के मुताबिक' or 'सूत्रों के अनुसार', NO hashtags, NO clickbait.",
+  "enSummary": "230 to 255 characters punchy English X post. Sharp, factual, conversational, NO hashtags, NO clickbait.",
+  "xLine1": "Short bold headline line 1 (max 28 chars, Hindi or English matching main topic)",
+  "xLine2": "Short bold headline line 2 (max 28 chars)",
+  "imageQuery": "3 to 5 exact English Google Image search keywords focused ONLY on the main person, politician, cricketer/athlete, team, organization, city, or event named in the news (e.g. 'Narendra Modi rally Uttar Pradesh', 'Virat Kohli India cricket', 'ISRO rocket launch'). Always in English.",
+  "aiPrompt": "Short vivid English photojournalism scene description (12 to 20 words) capturing the exact subject, setting, and mood of this news without any text or logos."
+}
+
+News Title: ${title}
+News Details: ${summary || title}`;
+
+  return await runGeminiJson(prompt);
+}
+
+// 🎯 अलग से सिर्फ़ फोटो के सटीक कीवर्ड और AI प्रॉम्प्ट निकालना
+async function extractImageKeywords(title, summary) {
+  try {
+    const prompt = `Extract exact visual search keywords from this news for finding a real news photograph on Google Images and generating an editorial AI photo.
+Return ONLY valid JSON:
+{
+  "imageQuery": "3 to 5 exact English keywords focusing on the specific person (politician, sports player, actor), party, team, company, place, or event in the news (e.g. 'Yogi Adityanath BJP rally', 'Rohit Sharma Indian cricket team', 'Supreme Court of India building'). MUST be in English, no filler words.",
+  "aiPrompt": "12 to 20 words realistic English photojournalism scene depicting this exact news topic, setting, and key visual subject, no text."
+}
+
+News Title: ${title}
+News Details: ${summary || title}`;
+
+    const data = await runGeminiJson(prompt);
+    return {
+      imageQuery: (data.imageQuery || '').trim(),
+      aiPrompt: (data.aiPrompt || '').trim()
+    };
+  } catch {
+    return { imageQuery: title.slice(0, 60), aiPrompt: title.slice(0, 120) };
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
-  // Image CORS Proxy
   if (req.method === 'GET' && req.query.proxy) {
     try {
       const imgRes = await fetch(req.query.proxy, {
@@ -297,7 +330,17 @@ export default async function handler(req, res) {
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const { action, title = '', summary = '', link = '', url = '', mode = 'auto', offset = 0 } = req.body || {};
+  const {
+    action,
+    title = '',
+    summary = '',
+    link = '',
+    url = '',
+    mode = 'auto',
+    offset = 0,
+    searchQuery = '',
+    aiPrompt = ''
+  } = req.body || {};
 
   try {
     if (action === 'from_url') {
@@ -308,10 +351,11 @@ export default async function handler(req, res) {
       }
       const ai = await callGemini(extracted.title || extracted.text.slice(0, 120), extracted.text);
 
-      // 1. पहले लिंक की अपनी फोटो, 2. न मिले तो Google रियल फोटो, 3. वरना AI फोटो
+      // 1. पहले लिंक की अपनी फोटो → 2. न मिले तो AI के निकाले सटीक कीवर्ड्स से Google रियल फोटो
       let finalImg = extracted.image || '';
       if (!finalImg) {
-        const realImgs = await searchRealPhotos(extracted.title || ai.xLine1 || '');
+        const kw = ai.imageQuery || extracted.title || ai.xLine1 || '';
+        const realImgs = await searchRealPhotos(kw);
         if (realImgs.length) finalImg = realImgs[0];
       }
 
@@ -329,31 +373,76 @@ export default async function handler(req, res) {
     }
 
     if (action === 'image') {
-      // AI-Only मोड
-      if (mode === 'ai') {
-        return res.status(200).json({ image: makeAiImageUrl(title), type: 'ai' });
+      let kw = (searchQuery || '').trim();
+      let promptForAi = (aiPrompt || '').trim();
+
+      // अगर सटीक कीवर्ड/प्रॉम्प्ट नहीं मिला है तो Gemini से तुरंत निकालें
+      if ((mode === 'search' && !kw) || (mode === 'ai' && !promptForAi) || (mode === 'auto' && !kw)) {
+        const extractedKw = await extractImageKeywords(title, summary);
+        if (!kw) kw = extractedKw.imageQuery || title;
+        if (!promptForAi) promptForAi = extractedKw.aiPrompt || kw;
       }
 
-      // Google/Web Real Photo Search मोड
+      // 1. AI Photo मोड (सटीक English सीन प्रॉम्प्ट के साथ)
+      if (mode === 'ai') {
+        return res.status(200).json({
+          image: makeAiImageUrl(promptForAi || kw || title),
+          type: 'ai',
+          imageQuery: kw,
+          aiPrompt: promptForAi
+        });
+      }
+
+      // 2. Google Real Photo Search मोड (सटीक नाम और की-पॉइंट्स के साथ)
       if (mode === 'search') {
-        const photos = await searchRealPhotos(title);
+        const photos = await searchRealPhotos(kw);
         if (photos.length) {
           const picked = photos[offset % photos.length];
-          return res.status(200).json({ image: picked, type: 'google', total: photos.length });
+          return res.status(200).json({
+            image: picked,
+            type: 'google',
+            total: photos.length,
+            imageQuery: kw,
+            aiPrompt: promptForAi
+          });
         }
-        return res.status(200).json({ image: makeAiImageUrl(title), type: 'ai_fallback' });
+        return res.status(200).json({
+          image: makeAiImageUrl(promptForAi || kw),
+          type: 'ai_fallback',
+          imageQuery: kw,
+          aiPrompt: promptForAi
+        });
       }
 
-      // Auto मोड: 1. एजेंसी लिंक की फोटो → 2. Google रियल फोटो → 3. AI फोटो
+      // 3. Auto मोड: एजेंसी लिंक की फोटो → सटीक कीवर्ड से Google रियल फोटो → AI फोटो
       if (link && link.startsWith('http')) {
         const ext = await extractFromUrl(link);
-        if (ext.image) return res.status(200).json({ image: ext.image, type: 'agency' });
+        if (ext.image) {
+          return res.status(200).json({
+            image: ext.image,
+            type: 'agency',
+            imageQuery: kw,
+            aiPrompt: promptForAi
+          });
+        }
       }
-      const photos = await searchRealPhotos(title);
+
+      const photos = await searchRealPhotos(kw);
       if (photos.length) {
-        return res.status(200).json({ image: photos[0], type: 'google' });
+        return res.status(200).json({
+          image: photos[0],
+          type: 'google',
+          imageQuery: kw,
+          aiPrompt: promptForAi
+        });
       }
-      return res.status(200).json({ image: makeAiImageUrl(title), type: 'ai' });
+
+      return res.status(200).json({
+        image: makeAiImageUrl(promptForAi || kw),
+        type: 'ai',
+        imageQuery: kw,
+        aiPrompt: promptForAi
+      });
     }
 
     return res.status(400).json({ error: 'Unknown action' });
