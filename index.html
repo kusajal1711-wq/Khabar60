@@ -33,6 +33,7 @@
     }
     .btn-yellow { background: var(--yellow); color: #000; border-color: var(--yellow); }
     .btn-outline-yellow { border-color: var(--yellow); color: var(--yellow); background: rgba(255, 214, 0, 0.08); }
+    .btn-xs { padding: 3px 8px; font-size: 11px; border-radius: 6px; }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .filters {
@@ -91,12 +92,27 @@
       border-radius: 10px; padding: 12px; margin-bottom: 12px; display: none;
     }
     .manual-panel.show { display: block; }
-    canvas { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); display: block; margin-bottom: 12px; }
+    .control-box {
+      background: #101014; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; margin-bottom: 10px;
+    }
+    canvas {
+      width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border);
+      display: block; margin-bottom: 10px; touch-action: none; cursor: grab;
+    }
+    canvas:active { cursor: grabbing; }
     .field { margin-bottom: 10px; }
+    .field:last-child { margin-bottom: 0; }
     .field label { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
     .field input[type="text"], .field input[type="url"], .field textarea {
       width: 100%; background: #0e0e11; border: 1px solid var(--border); color: var(--text);
       padding: 8px 10px; border-radius: 8px; font-size: 13px;
+    }
+    .input-color-row { display: flex; gap: 6px; align-items: center; }
+    .input-color-row input[type="text"] { flex: 1; }
+    .color-pick {
+      width: 38px; height: 36px; border: 1px solid var(--border); border-radius: 8px;
+      background: #0e0e11; cursor: pointer; padding: 2px; flex-shrink: 0;
     }
     .field-row { display: flex; gap: 8px; }
     .field-row > div { flex: 1; }
@@ -152,11 +168,28 @@
 
     <canvas id="xCanvas" width="1200" height="675"></canvas>
 
-    <div class="field">
-      <label><span>Crop Channel Logo (Zoom: <span id="zoomVal">1.00x</span>)</span></label>
-      <input type="range" id="zoomSlider" min="1" max="1.6" step="0.02" value="1.00" oninput="renderCanvas()" />
+    <!-- Image Zoom & Position Controls -->
+    <div class="control-box">
+      <div class="field">
+        <label>
+          <span>Image Zoom: <span id="zoomVal" style="color:#FFD600;">1.00x</span> (फोटो पर ड्रैग भी कर सकते हैं)</span>
+          <button class="btn btn-xs" type="button" onclick="resetImageTransform()">↺ Reset</button>
+        </label>
+        <input type="range" id="zoomSlider" min="1" max="2.2" step="0.02" value="1.00" oninput="renderCanvas()" />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label><span>Left ↔ Right: <span id="posXVal">0</span></span></label>
+          <input type="range" id="posXSlider" min="-400" max="400" step="5" value="0" oninput="renderCanvas()" />
+        </div>
+        <div class="field">
+          <label><span>Up ↕ Down: <span id="posYVal">0</span></span></label>
+          <input type="range" id="posYSlider" min="-400" max="400" step="5" value="0" oninput="renderCanvas()" />
+        </div>
+      </div>
     </div>
 
+    <!-- Logo Badge -->
     <div class="field field-row">
       <div>
         <label>Logo Part 1 (White)</label>
@@ -168,13 +201,36 @@
       </div>
     </div>
 
-    <div class="field">
-      <label>Headline Line 1 (Yellow)</label>
-      <input type="text" id="xLine1" oninput="renderCanvas()" />
+    <!-- Headline Text, Size & Colors -->
+    <div class="control-box">
+      <div class="field">
+        <label>
+          <span>Headline Size: <span id="fontSizeVal" style="color:#FFD600;">44px</span></span>
+          <button class="btn btn-xs" type="button" onclick="resetHeadlineStyle()">↺ Default Style</button>
+        </label>
+        <input type="range" id="fontSizeSlider" min="28" max="76" step="2" value="44" oninput="saveHeadlineStyle(); renderCanvas()" />
+      </div>
+
+      <div class="field">
+        <label>Headline Line 1 + Color</label>
+        <div class="input-color-row">
+          <input type="text" id="xLine1" oninput="renderCanvas()" />
+          <input type="color" id="color1" class="color-pick" value="#FFD600" oninput="saveHeadlineStyle(); renderCanvas()" title="Line 1 Color" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Headline Line 2 + Color</label>
+        <div class="input-color-row">
+          <input type="text" id="xLine2" oninput="renderCanvas()" />
+          <input type="color" id="color2" class="color-pick" value="#FFFFFF" oninput="saveHeadlineStyle(); renderCanvas()" title="Line 2 Color" />
+        </div>
+      </div>
     </div>
+
     <div class="field">
-      <label>Headline Line 2 (White)</label>
-      <input type="text" id="xLine2" oninput="renderCanvas()" />
+      <label>Photo Search Keywords (Auto AI — Editable)</label>
+      <input type="text" id="photoKeywords" placeholder="AI अपने आप नाम और की-पॉइंट निकालेगा (जैसे: Virat Kohli India cricket)" oninput="googleSearchOffset = 0;" />
     </div>
 
     <div class="field">
@@ -190,8 +246,8 @@
       <label>
         <span>X Post Text (<span id="charCount" style="color:#FFD600;">0/280</span>)</span>
         <span id="studioLangSwitch" style="display:none;gap:4px;">
-          <button class="btn" type="button" style="padding:2px 8px;font-size:11px;" onclick="switchStudioLang('HI')">HI</button>
-          <button class="btn" type="button" style="padding:2px 8px;font-size:11px;" onclick="switchStudioLang('EN')">EN</button>
+          <button class="btn btn-xs" type="button" onclick="switchStudioLang('HI')">HI</button>
+          <button class="btn btn-xs" type="button" onclick="switchStudioLang('EN')">EN</button>
         </span>
       </label>
       <textarea id="xTweetText" rows="5" oninput="updateXLink()"></textarea>
@@ -217,12 +273,81 @@
   let studioStatus = '';
   let googleSearchOffset = 0;
 
+  // सेव किए गए लोगो और हेडलाइन स्टाइल लोड करें
   if (localStorage.getItem('bs_b1') !== null) document.getElementById('badge1').value = localStorage.getItem('bs_b1');
   if (localStorage.getItem('bs_b2') !== null) document.getElementById('badge2').value = localStorage.getItem('bs_b2');
+  if (localStorage.getItem('bs_fs') !== null) document.getElementById('fontSizeSlider').value = localStorage.getItem('bs_fs');
+  if (localStorage.getItem('bs_c1') !== null) document.getElementById('color1').value = localStorage.getItem('bs_c1');
+  if (localStorage.getItem('bs_c2') !== null) document.getElementById('color2').value = localStorage.getItem('bs_c2');
+
   function saveBadge() {
     localStorage.setItem('bs_b1', document.getElementById('badge1').value);
     localStorage.setItem('bs_b2', document.getElementById('badge2').value);
   }
+
+  function saveHeadlineStyle() {
+    localStorage.setItem('bs_fs', document.getElementById('fontSizeSlider').value);
+    localStorage.setItem('bs_c1', document.getElementById('color1').value);
+    localStorage.setItem('bs_c2', document.getElementById('color2').value);
+  }
+
+  function resetHeadlineStyle() {
+    document.getElementById('fontSizeSlider').value = 44;
+    document.getElementById('color1').value = '#FFD600';
+    document.getElementById('color2').value = '#FFFFFF';
+    saveHeadlineStyle();
+    renderCanvas();
+  }
+
+  function resetImageTransform() {
+    document.getElementById('zoomSlider').value = 1.00;
+    document.getElementById('posXSlider').value = 0;
+    document.getElementById('posYSlider').value = 0;
+    renderCanvas();
+  }
+
+  // कैनवास पर उंगली या माउस से सीधे फोटो खिसकाने का सपोर्ट
+  (function setupCanvasDrag() {
+    const canvas = document.getElementById('xCanvas');
+    let dragging = false;
+    let startX = 0, startY = 0, baseX = 0, baseY = 0;
+
+    function getPoint(e) {
+      return e.touches ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : { x: e.clientX, y: e.clientY };
+    }
+
+    function onStart(e) {
+      if (!studioImgObj) return;
+      dragging = true;
+      const p = getPoint(e);
+      startX = p.x;
+      startY = p.y;
+      baseX = parseInt(document.getElementById('posXSlider').value, 10) || 0;
+      baseY = parseInt(document.getElementById('posYSlider').value, 10) || 0;
+    }
+
+    function onMove(e) {
+      if (!dragging) return;
+      if (e.cancelable) e.preventDefault();
+      const p = getPoint(e);
+      const rect = canvas.getBoundingClientRect();
+      const ratio = canvas.width / (rect.width || 1);
+      const nx = Math.max(-400, Math.min(400, Math.round(baseX + (p.x - startX) * ratio)));
+      const ny = Math.max(-400, Math.min(400, Math.round(baseY + (p.y - startY) * ratio)));
+      document.getElementById('posXSlider').value = nx;
+      document.getElementById('posYSlider').value = ny;
+      renderCanvas();
+    }
+
+    function onEnd() { dragging = false; }
+
+    canvas.addEventListener('mousedown', onStart);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onEnd);
+    canvas.addEventListener('touchstart', onStart, { passive: true });
+    canvas.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('touchend', onEnd);
+  })();
 
   function timeAgo(ts) {
     const mins = Math.max(1, Math.floor((Date.now() - ts) / 60000));
@@ -347,13 +472,27 @@
       btn.textContent = 'Finding Real Photo...';
     }
     try {
+      const ai = aiCache[id] || activeStudioAi;
       const res = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'image', title: item.title, link: item.link || '', mode, offset })
+        body: JSON.stringify({
+          action: 'image',
+          title: item.title,
+          summary: item.summary || '',
+          link: item.link || '',
+          mode,
+          offset,
+          searchQuery: ai?.imageQuery || '',
+          aiPrompt: ai?.aiPrompt || ''
+        })
       });
       const data = await res.json();
       if (data.error || !data.image) throw new Error(data.error || 'Photo not found');
+      if (data.imageQuery && activeStudioItem && activeStudioItem.id === id) {
+        document.getElementById('photoKeywords').value = data.imageQuery;
+        activeStudioItem.aiPrompt = data.aiPrompt || activeStudioItem.aiPrompt;
+      }
       if (allItems.some(i => i.id === id)) {
         imgCache[id] = data.image;
         renderFeed();
@@ -407,27 +546,41 @@
     tryNext();
   }
 
-  // 🔍 Google Real Photo Search Button (हर टैप पर नई रियल फोटो)
   async function searchGoogleStudioPhoto(isAutoFallback = false) {
+    const manualKw = document.getElementById('photoKeywords').value.trim();
     const topic = activeStudioItem?.title || document.getElementById('xLine1').value.trim();
-    if (!topic) {
-      alert('Pehle link daalein ya headline likhein.');
+    const summary = activeStudioItem?.summary || document.getElementById('xTweetText').value.trim();
+
+    if (!manualKw && !topic) {
+      alert('Pehle link daalein ya Photo Keywords likhein.');
       return;
     }
-    if (!activeStudioItem) activeStudioItem = { id: 'tmp', title: topic, link: '' };
-    activeStudioItem.title = topic;
 
     studioImgObj = null;
-    studioStatus = 'Searching Google for Real Photo...';
+    studioStatus = manualKw ? `Searching: "${manualKw}"...` : 'Extracting key names & searching Google...';
     renderCanvas();
 
     try {
       const res = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'image', title: topic, mode: 'search', offset: googleSearchOffset++ })
+        body: JSON.stringify({
+          action: 'image',
+          title: topic,
+          summary,
+          mode: 'search',
+          offset: googleSearchOffset++,
+          searchQuery: manualKw,
+          aiPrompt: activeStudioAi?.aiPrompt || activeStudioItem?.aiPrompt || ''
+        })
       });
       const data = await res.json();
+      if (data.imageQuery && !manualKw) {
+        document.getElementById('photoKeywords').value = data.imageQuery;
+      }
+      if (data.aiPrompt && activeStudioItem) {
+        activeStudioItem.aiPrompt = data.aiPrompt;
+      }
       if (data.image) {
         loadStudioImage(data.image, false);
         return;
@@ -442,22 +595,48 @@
     }
   }
 
-  // ✨ New AI Photo Button
   async function regenStudioPhoto() {
+    const manualKw = document.getElementById('photoKeywords').value.trim();
     const topic = activeStudioItem?.title || document.getElementById('xLine1').value.trim();
-    if (!topic) {
+    const summary = activeStudioItem?.summary || document.getElementById('xTweetText').value.trim();
+
+    if (!manualKw && !topic) {
       alert('Pehle link daalein ya headline likhein.');
       return;
     }
-    if (!activeStudioItem) activeStudioItem = { id: 'tmp', title: topic, link: '' };
-    activeStudioItem.title = topic;
 
     studioImgObj = null;
-    studioStatus = 'Generating AI Photo...';
+    studioStatus = 'Creating Smart AI News Photo...';
     renderCanvas();
 
-    const q = encodeURIComponent(`realistic editorial news photograph about ${topic}, photojournalism, no text, no watermark`);
-    loadStudioImage(`https://image.pollinations.ai/prompt/${q}?width=1280&height=720&nologo=true&seed=${Date.now() % 99999}`, false);
+    try {
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'image',
+          title: topic,
+          summary,
+          mode: 'ai',
+          searchQuery: manualKw,
+          aiPrompt: manualKw ? '' : (activeStudioAi?.aiPrompt || activeStudioItem?.aiPrompt || '')
+        })
+      });
+      const data = await res.json();
+      if (data.imageQuery && !manualKw) {
+        document.getElementById('photoKeywords').value = data.imageQuery;
+      }
+      if (data.aiPrompt && activeStudioItem) {
+        activeStudioItem.aiPrompt = data.aiPrompt;
+      }
+      if (data.image) {
+        loadStudioImage(data.image, false);
+        return;
+      }
+    } catch {}
+
+    studioStatus = 'AI photo fail hui — dobara try karein';
+    renderCanvas();
   }
 
   function formatTweet(body, sourceName) {
@@ -490,11 +669,12 @@
     document.getElementById('studioTitle').textContent = '🔗 Link to BharatSnap Card';
     document.getElementById('manualBox').classList.add('show');
     document.getElementById('manualUrlInput').value = '';
+    document.getElementById('photoKeywords').value = '';
     document.getElementById('xLine1').value = '';
     document.getElementById('xLine2').value = '';
     document.getElementById('xTweetText').value = '';
-    document.getElementById('zoomSlider').value = 1.00;
     document.getElementById('studioLangSwitch').style.display = 'none';
+    resetImageTransform();
     updateXLink();
 
     document.getElementById('studioModal').classList.add('open');
@@ -513,6 +693,7 @@
     btn.textContent = 'Reading Link & Making Card...';
     studioImgObj = null;
     googleSearchOffset = 0;
+    resetImageTransform();
     studioStatus = 'Link se news aur photo nikal raha hai...';
     renderCanvas();
 
@@ -529,12 +710,15 @@
       activeStudioItem = {
         id: 'link_' + Date.now(),
         title: data.extractedTitle || data.xLine1 || 'Breaking News',
+        summary: data.enSummary || data.hiSummary || '',
         link: url,
-        source: data.source || ''
+        source: data.source || '',
+        aiPrompt: data.aiPrompt || ''
       };
 
       document.getElementById('xLine1').value = data.xLine1 || '';
       document.getElementById('xLine2').value = data.xLine2 || '';
+      document.getElementById('photoKeywords').value = data.imageQuery || '';
       document.getElementById('xTweetText').value = formatTweet(data.hiSummary || data.enSummary, data.source);
       document.getElementById('studioLangSwitch').style.display = 'inline-flex';
       updateXLink();
@@ -565,12 +749,13 @@
     document.getElementById('studioTitle').textContent = 'BharatSnap Studio';
     document.getElementById('manualBox').classList.remove('show');
     document.getElementById('studioLangSwitch').style.display = ai ? 'inline-flex' : 'none';
+    document.getElementById('photoKeywords').value = ai?.imageQuery || '';
 
     const words = item.title.split(' ');
     const mid = Math.ceil(words.length / 2);
     document.getElementById('xLine1').value = ai?.xLine1 || words.slice(0, mid).join(' ').slice(0, 38);
     document.getElementById('xLine2').value = ai?.xLine2 || words.slice(mid).join(' ').slice(0, 38);
-    document.getElementById('zoomSlider').value = 1.00;
+    resetImageTransform();
 
     const srcName = item.source || 'News Desk';
     const bodyText = ai?.hiSummary || item.summary || item.title;
@@ -605,6 +790,7 @@
       img.onload = () => {
         studioImgObj = img;
         studioStatus = '';
+        resetImageTransform();
         renderCanvas();
       };
       img.src = ev.target.result;
@@ -626,8 +812,17 @@
     canvas.width = W;
     canvas.height = H;
 
-    const zoom = parseFloat(document.getElementById('zoomSlider').value);
+    const zoom = parseFloat(document.getElementById('zoomSlider').value) || 1;
+    const posX = parseInt(document.getElementById('posXSlider').value, 10) || 0;
+    const posY = parseInt(document.getElementById('posYSlider').value, 10) || 0;
+    const fontSize = parseInt(document.getElementById('fontSizeSlider').value, 10) || 44;
+    const color1 = document.getElementById('color1').value || '#FFD600';
+    const color2 = document.getElementById('color2').value || '#FFFFFF';
+
     document.getElementById('zoomVal').textContent = zoom.toFixed(2) + 'x';
+    document.getElementById('posXVal').textContent = posX;
+    document.getElementById('posYVal').textContent = posY;
+    document.getElementById('fontSizeVal').textContent = fontSize + 'px';
 
     ctx.fillStyle = '#0b0b0c';
     ctx.fillRect(0, 0, W, H);
@@ -636,15 +831,16 @@
       const scale = Math.max(W / studioImgObj.width, H / studioImgObj.height) * zoom;
       const w = studioImgObj.width * scale;
       const h = studioImgObj.height * scale;
-      ctx.drawImage(studioImgObj, (W - w) / 2, (H - h) / 2, w, h);
+      ctx.drawImage(studioImgObj, (W - w) / 2 + posX, (H - h) / 2 + posY, w, h);
     } else if (studioStatus) {
       ctx.fillStyle = '#9ca3af';
-      ctx.font = '600 30px sans-serif';
+      ctx.font = '600 28px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(studioStatus, W / 2, H / 2 - 40);
+      ctx.fillText(studioStatus, W / 2, H / 2 - 40, W - 80);
     }
 
-    const gradStart = Math.max(0, H - 340);
+    const gradHeight = Math.max(300, fontSize * 5.2);
+    const gradStart = Math.max(0, H - gradHeight);
     const grad = ctx.createLinearGradient(0, gradStart, 0, H);
     grad.addColorStop(0, 'rgba(0,0,0,0)');
     grad.addColorStop(0.55, 'rgba(0,0,0,0.82)');
@@ -652,6 +848,7 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, gradStart, W, H - gradStart);
 
+    // BharatSnap 2-Color Badge + Tricolor Bar
     const b1 = document.getElementById('badge1').value.trim();
     const b2 = document.getElementById('badge2').value.trim();
     if (b1 || b2) {
@@ -690,14 +887,25 @@
       ctx.fillRect(startX + segW * 2, barY, totalW - segW * 2, barH);
     }
 
+    // Dynamic Headline Size & Colors
     const l1 = document.getElementById('xLine1').value.trim();
     const l2 = document.getElementById('xLine2').value.trim();
+    const lineGap = Math.round(fontSize * 1.28);
     ctx.textAlign = 'left';
-    ctx.font = '900 44px sans-serif';
-    ctx.fillStyle = '#FFD600';
-    ctx.fillText(l1, 44, H - 96, W - 88);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(l2, 44, H - 38, W - 88);
+    ctx.font = `900 ${fontSize}px sans-serif`;
+
+    if (l1 && l2) {
+      ctx.fillStyle = color1;
+      ctx.fillText(l1, 44, H - 36 - lineGap, W - 88);
+      ctx.fillStyle = color2;
+      ctx.fillText(l2, 44, H - 36, W - 88);
+    } else if (l1) {
+      ctx.fillStyle = color1;
+      ctx.fillText(l1, 44, H - 42, W - 88);
+    } else if (l2) {
+      ctx.fillStyle = color2;
+      ctx.fillText(l2, 44, H - 42, W - 88);
+    }
   }
 
   function downloadCard() {
