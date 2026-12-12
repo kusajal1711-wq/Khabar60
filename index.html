@@ -335,10 +335,10 @@
     const src = imgCache[id] || item.image;
     if (src) {
       const img = new Image();
-      img.crossOrigin = 'anonymous';
       img.onload = () => { studioImgObj = img; renderCanvas(); };
       img.onerror = () => { studioImgObj = null; renderCanvas(); };
-      img.src = src;
+      // प्रॉक्सी से लोड करें ताकि फोटो कभी ब्लैक न हो और PNG डाउनलोड हमेशा चले
+      img.src = src.startsWith('http') ? `/api/ai?proxy=${encodeURIComponent(src)}` : src;
     }
 
     document.getElementById('studioModal').classList.add('open');
@@ -367,7 +367,6 @@
     const W = 1200;
     let H = 675;
 
-    // फोटो के असली साइज के हिसाब से कार्ड की हाइट अपने आप सेट करें
     if (studioImgObj && studioImgObj.width > 0 && studioImgObj.height > 0) {
       H = Math.round(W * (studioImgObj.height / studioImgObj.width));
       H = Math.max(540, Math.min(1500, H));
@@ -421,7 +420,7 @@
       link.href = document.getElementById('xCanvas').toDataURL('image/png');
       link.click();
     } catch (e) {
-      alert('External photo security blocked PNG download. Upload a custom photo to download.');
+      alert('Download error. Please try uploading a custom photo.');
     }
   }
 
