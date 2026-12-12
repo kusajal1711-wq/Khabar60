@@ -171,6 +171,7 @@
   let imgCache = {};
   let activeStudioItem = null;
   let studioImgObj = null;
+  let studioStatus = '';
 
   function timeAgo(ts) {
     const mins = Math.max(1, Math.floor((Date.now() - ts) / 60000));
@@ -290,8 +291,10 @@
   async function genImage(id, btn) {
     const item = allItems.find(i => i.id === id);
     if (!item) return;
-    btn.disabled = true;
-    btn.textContent = 'Finding Real Photo...';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Finding Real Photo...';
+    }
     try {
       const res = await fetch('/api/ai', {
         method: 'POST',
@@ -302,14 +305,55 @@
       if (data.error || !data.image) throw new Error(data.error || 'Photo not found');
       imgCache[id] = data.image;
       renderFeed();
+      return data.image;
     } catch (e) {
-      alert('Image Error: ' + e.message);
-      btn.disabled = false;
-      btn.textContent = '✨ Fetch Real Photo';
+      if (btn) {
+        alert('Image Error: ' + e.message);
+        btn.disabled = false;
+        btn.textContent = '✨ Fetch Real Photo';
+      }
+      return '';
     }
   }
 
-  function openStudio(id) {
+  // 3-लेवल इमेज लोडर: कभी ब्लैक नहीं होगा
+  function loadStudioImage(src) {
+    if (!src) return;
+    studioStatus = 'Loading photo...';
+    renderCanvas();
+
+    const urls = src.startsWith('http')
+      ? [
+          `https://wsrv.nl/?url=${encodeURIComponent(src)}&output=jpg`,
+          `/api/ai?proxy=${encodeURIComponent(src)}`,
+          src
+        ]
+      : [src];
+
+    let idx = 0;
+    function tryNext() {
+      if (idx >= urls.length) {
+        studioStatus = 'Photo load nahi hui — Upload Custom Photo use karein';
+        renderCanvas();
+        return;
+      }
+      const url = urls[idx++];
+      const img = new Image();
+      if (url.includes('wsrv.nl') || url.startsWith('/api/')) {
+        img.crossOrigin = 'anonymous';
+      }
+      img.onload = () => {
+        studioImgObj = img;
+        studioStatus = '';
+        renderCanvas();
+      };
+      img.onerror = () => tryNext();
+      img.src = url;
+    }
+    tryNext();
+  }
+
+  async function openStudio(id) {
     const item = allItems.find(i => i.id === id);
     if (!item) return;
     activeStudioItem = item;
@@ -332,17 +376,22 @@
     updateXLink();
 
     studioImgObj = null;
-    const src = imgCache[id] || item.image;
-    if (src) {
-      const img = new Image();
-      img.onload = () => { studioImgObj = img; renderCanvas(); };
-      img.onerror = () => { studioImgObj = null; renderCanvas(); };
-      // प्रॉक्सी से लोड करें ताकि फोटो कभी ब्लैक न हो और PNG डाउनलोड हमेशा चले
-      img.src = src.startsWith('http') ? `/api/ai?proxy=${encodeURIComponent(src)}` : src;
-    }
-
+    studioStatus = 'Loading photo...';
     document.getElementById('studioModal').classList.add('open');
     renderCanvas();
+
+    let src = imgCache[id] || item.image;
+    if (!src) {
+      studioStatus = 'Finding / Generating Photo...';
+      renderCanvas();
+      src = await genImage(id, null);
+    }
+    if (src) {
+      loadStudioImage(src);
+    } else {
+      studioStatus = 'Photo nahi mili — Upload Custom Photo use karein';
+      renderCanvas();
+    }
   }
 
   function closeStudio() {
@@ -355,7 +404,11 @@
     const reader = new FileReader();
     reader.onload = ev => {
       const img = new Image();
-      img.onload = () => { studioImgObj = img; renderCanvas(); };
+      img.onload = () => {
+        studioImgObj = img;
+        studioStatus = '';
+        renderCanvas();
+      };
       img.src = ev.target.result;
     };
     reader.readAsDataURL(file);
@@ -386,6 +439,11 @@
       const w = studioImgObj.width * scale;
       const h = studioImgObj.height * scale;
       ctx.drawImage(studioImgObj, (W - w) / 2, (H - h) / 2, w, h);
+    } else if (studioStatus) {
+      ctx.fillStyle = '#9ca3af';
+      ctx.font = '600 30px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(studioStatus, W / 2, H / 2 - 40);
     }
 
     const gradStart = Math.max(0, H - 340);
