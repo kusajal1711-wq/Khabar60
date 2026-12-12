@@ -53,16 +53,15 @@
     }
 
     .feed { max-width: 720px; margin: 12px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 18px; }
-    .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
-    }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
     .media-box {
       width: 100%; min-height: 180px; background: #101013; position: relative;
       display: flex; align-items: center; justify-content: center; overflow: hidden;
     }
     .media-box img { width: 100%; height: auto; max-height: 460px; object-fit: contain; display: block; background: #0b0b0c; }
     .card-body { padding: 14px 16px; }
-    .meta { font-size: 12px; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .meta { font-size: 12px; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+    .source-tag { color: var(--yellow); font-weight: 700; }
     .headline {
       font-size: 18px; font-weight: 800; line-height: 1.35; margin-bottom: 8px;
       color: var(--text); text-decoration: none; display: block;
@@ -95,7 +94,7 @@
     canvas { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); display: block; margin-bottom: 12px; }
     .field { margin-bottom: 10px; }
     .field label { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
-    .field input[type="text"], .field textarea {
+    .field input[type="text"], .field input[type="url"], .field textarea {
       width: 100%; background: #0e0e11; border: 1px solid var(--border); color: var(--text);
       padding: 8px 10px; border-radius: 8px; font-size: 13px;
     }
@@ -111,7 +110,7 @@
 <header>
   <div class="brand">Bharat<span>Snap</span></div>
   <div class="header-actions">
-    <button class="btn btn-outline-yellow" onclick="openManualStudio()">⚡ Manual</button>
+    <button class="btn btn-outline-yellow" onclick="openManualStudio()">🔗 Link to Card</button>
     <button class="btn" id="langBtn" onclick="toggleLang()">ALL</button>
     <button class="btn btn-yellow" id="refreshBtn" onclick="loadNews()">↻ Refresh</button>
   </div>
@@ -121,6 +120,7 @@
   <button class="chip active" onclick="setCat('All', this)">All Latest</button>
   <button class="chip" onclick="setCat('Viral', this)">🔥 Viral</button>
   <button class="chip" onclick="setCat('National', this)">India</button>
+  <button class="chip" onclick="setCat('World', this)">World</button>
   <button class="chip" onclick="setCat('Sports', this)">Sports</button>
   <button class="chip" onclick="setCat('Tech', this)">Tech</button>
   <button class="chip" onclick="setCat('Business', this)">Business</button>
@@ -142,18 +142,13 @@
       <button class="btn" onclick="closeStudio()">✕ Close</button>
     </div>
 
-    <!-- Manual Breaking News Input Box -->
+    <!-- Link-to-Card Manual Box -->
     <div class="manual-panel" id="manualBox">
       <div class="field">
-        <label>Paste Breaking News from X / Anywhere</label>
-        <textarea id="manualNewsInput" rows="3" placeholder="X से कोई भी ब्रेकिंग न्यूज़ यहाँ पेस्ट करें..."></textarea>
+        <label>Paste X / YouTube / News Website Link</label>
+        <input type="url" id="manualUrlInput" placeholder="https://x.com/... या https://youtu.be/... या कोई भी न्यूज़ लिंक" />
       </div>
-      <div class="field-row" style="align-items:center;">
-        <div>
-          <input type="text" id="manualSourceInput" placeholder="Source (Optional: ANI, PTI, X)" />
-        </div>
-        <button class="btn btn-yellow" id="manualGenBtn" type="button" onclick="generateFromManual()" style="justify-content:center;padding:9px 12px;">✨ Auto-Generate Card</button>
-      </div>
+      <button class="btn btn-yellow" id="manualGenBtn" type="button" onclick="generateFromLink()" style="width:100%;justify-content:center;padding:9px;">✨ Fetch Link & Make BharatSnap Card</button>
     </div>
 
     <canvas id="xCanvas" width="1200" height="675"></canvas>
@@ -238,7 +233,7 @@
     const btn = document.getElementById('refreshBtn');
     const status = document.getElementById('statusText');
     btn.disabled = true;
-    status.textContent = 'Fetching live & viral news...';
+    status.textContent = 'Fetching live news from 20+ sources...';
     try {
       const res = await fetch(`/api/news?_t=${Date.now()}`, { cache: 'no-store' });
       const data = await res.json();
@@ -295,11 +290,11 @@
           </div>
           <div class="card-body">
             <div class="meta">
-              <span>${item.cat}</span>
+              <span><span class="source-tag">${item.source || 'News'}</span> · ${item.cat}</span>
               <span>${timeAgo(item.pubTime)}</span>
             </div>
             <a class="headline" href="${item.link}" target="_blank" rel="noopener noreferrer">${item.title}</a>
-            <p class="summary">${item.summary}</p>
+            ${item.summary ? `<p class="summary">${item.summary}</p>` : ''}
             ${ai ? `
               <div class="ai-box">
                 <strong>Hindi Brief (X-Ready)</strong>
@@ -411,23 +406,19 @@
   }
 
   async function regenStudioPhoto() {
-    if (!activeStudioItem) return;
-    const topic = activeStudioItem.title || document.getElementById('manualNewsInput').value.trim() || document.getElementById('xLine1').value.trim();
+    const topic = activeStudioItem?.title || document.getElementById('xLine1').value.trim();
     if (!topic) {
-      alert('Pehle koi news ya headline likhein.');
+      alert('Pehle link daalein ya headline likhein.');
       return;
     }
+    if (!activeStudioItem) activeStudioItem = { id: 'tmp', title: topic, link: '' };
     activeStudioItem.title = topic;
     studioImgObj = null;
     studioStatus = 'Generating AI Photo...';
     renderCanvas();
-    const newUrl = await genImage(activeStudioItem.id, null);
-    if (newUrl) {
-      loadStudioImage(newUrl, false);
-    } else {
-      const q = encodeURIComponent(`realistic editorial news photo about ${topic}, no text, no watermark`);
-      loadStudioImage(`https://image.pollinations.ai/prompt/${q}?width=1280&height=720&nologo=true&seed=${Date.now() % 9999}`, false);
-    }
+
+    const q = encodeURIComponent(`realistic editorial news photograph about ${topic}, photojournalism, no text, no watermark`);
+    loadStudioImage(`https://image.pollinations.ai/prompt/${q}?width=1280&height=720&nologo=true&seed=${Date.now() % 9999}`, false);
   }
 
   function formatTweet(body, sourceName) {
@@ -450,17 +441,16 @@
     }
   }
 
-  // ⚡ Manual Breaking Card Mode
+  // 🔗 Link-to-Card Mode
   function openManualStudio() {
-    activeStudioItem = { id: 'manual_' + Date.now(), title: '', summary: '', link: '', source: '' };
+    activeStudioItem = { id: 'link_' + Date.now(), title: '', summary: '', link: '', source: '' };
     activeStudioAi = null;
     studioImgObj = null;
-    studioStatus = 'News paste karke Auto-Generate dabayein';
+    studioStatus = 'Upar X / YouTube / News link paste karein';
 
-    document.getElementById('studioTitle').textContent = '⚡ Manual Breaking Card';
+    document.getElementById('studioTitle').textContent = '🔗 Link to BharatSnap Card';
     document.getElementById('manualBox').classList.add('show');
-    document.getElementById('manualNewsInput').value = '';
-    document.getElementById('manualSourceInput').value = '';
+    document.getElementById('manualUrlInput').value = '';
     document.getElementById('xLine1').value = '';
     document.getElementById('xLine2').value = '';
     document.getElementById('xTweetText').value = '';
@@ -472,71 +462,56 @@
     renderCanvas();
   }
 
-  async function generateFromManual() {
-    const rawNews = document.getElementById('manualNewsInput').value.trim();
-    const srcName = document.getElementById('manualSourceInput').value.trim();
-    if (!rawNews) {
-      alert('Pehle X se koi breaking news paste karein.');
+  async function generateFromLink() {
+    const url = document.getElementById('manualUrlInput').value.trim();
+    if (!url || !url.startsWith('http')) {
+      alert('Sahi link (https://...) paste karein.');
       return;
     }
 
     const btn = document.getElementById('manualGenBtn');
     btn.disabled = true;
-    btn.textContent = 'Generating...';
-
-    activeStudioItem = {
-      id: 'manual_' + Date.now(),
-      title: rawNews.slice(0, 140),
-      summary: rawNews,
-      link: '',
-      source: srcName
-    };
+    btn.textContent = 'Reading Link & Making Card...';
     studioImgObj = null;
-    studioStatus = 'AI Card & Photo bana raha hai...';
+    studioStatus = 'Link se news aur photo nikal raha hai...';
     renderCanvas();
 
     try {
-      const [sumRes, imgRes] = await Promise.allSettled([
-        fetch('/api/ai', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'summarize', title: activeStudioItem.title, summary: rawNews, link: '' })
-        }).then(r => r.json()),
-        fetch('/api/ai', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'image', title: activeStudioItem.title, link: '' })
-        }).then(r => r.json())
-      ]);
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'from_url', url })
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
 
-      if (sumRes.status === 'fulfilled' && sumRes.value && !sumRes.value.error) {
-        const ai = sumRes.value;
-        activeStudioAi = ai;
-        document.getElementById('xLine1').value = ai.xLine1 || rawNews.slice(0, 34);
-        document.getElementById('xLine2').value = ai.xLine2 || '';
-        document.getElementById('xTweetText').value = formatTweet(ai.hiSummary || rawNews, srcName);
-        document.getElementById('studioLangSwitch').style.display = 'inline-flex';
-        updateXLink();
-      } else {
-        const words = rawNews.split(/\s+/);
-        document.getElementById('xLine1').value = words.slice(0, 5).join(' ').slice(0, 36);
-        document.getElementById('xLine2').value = words.slice(5, 11).join(' ').slice(0, 36);
-        document.getElementById('xTweetText').value = formatTweet(rawNews, srcName);
-        updateXLink();
-      }
+      activeStudioAi = data;
+      activeStudioItem = {
+        id: 'link_' + Date.now(),
+        title: data.extractedTitle || data.xLine1 || 'Breaking News',
+        link: url,
+        source: data.source || ''
+      };
 
-      if (imgRes.status === 'fulfilled' && imgRes.value && imgRes.value.image) {
-        loadStudioImage(imgRes.value.image, false);
+      document.getElementById('xLine1').value = data.xLine1 || '';
+      document.getElementById('xLine2').value = data.xLine2 || '';
+      document.getElementById('xTweetText').value = formatTweet(data.hiSummary || data.enSummary, data.source);
+      document.getElementById('studioLangSwitch').style.display = 'inline-flex';
+      updateXLink();
+
+      if (data.image) {
+        loadStudioImage(data.image, true);
       } else {
-        studioStatus = 'Photo nahi mili — Upload ya New AI Photo dabayein';
-        renderCanvas();
+        regenStudioPhoto();
       }
     } catch (e) {
       alert('Error: ' + e.message);
+      studioStatus = 'Link read nahi hua — dusra link try karein';
+      renderCanvas();
     }
 
     btn.disabled = false;
-    btn.textContent = '✨ Auto-Generate Card';
+    btn.textContent = '✨ Fetch Link & Make BharatSnap Card';
   }
 
   async function openStudio(id) {
@@ -570,7 +545,9 @@
     if (src) {
       loadStudioImage(src, true);
     } else {
-      regenStudioPhoto();
+      const fetched = await genImage(id, null);
+      if (fetched) loadStudioImage(fetched, true);
+      else regenStudioPhoto();
     }
   }
 
@@ -634,7 +611,6 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, gradStart, W, H - gradStart);
 
-    // BharatSnap 2-Color Badge + Tricolor Accent Bar
     const b1 = document.getElementById('badge1').value.trim();
     const b2 = document.getElementById('badge2').value.trim();
     if (b1 || b2) {
