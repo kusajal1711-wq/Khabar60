@@ -35,10 +35,32 @@ async function fetchArticleText(url) {
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
+
+  // Image Proxy: किसी भी न्यूज़ फोटो को बिना ब्लैक हुए और बिना CORS एरर के लोड करने के लिए
+  if (req.method === 'GET' && req.query.proxy) {
+    try {
+      const imgUrl = req.query.proxy;
+      const imgRes = await fetch(imgUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Referer': new URL(imgUrl).origin
+        }
+      });
+      if (!imgRes.ok) return res.status(404).end();
+      const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
+      const buffer = Buffer.from(await imgRes.arrayBuffer());
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      return res.status(200).send(buffer);
+    } catch (e) {
+      return res.status(500).end();
+    }
+  }
+
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   const apiKey = process.env.GEMINI_API_KEY;
@@ -53,22 +75,23 @@ export default async function handler(req, res) {
       const fullArticle = await fetchArticleText(link);
       const contextText = fullArticle.length > 150 ? fullArticle : summary;
 
-      const prompt = `You are a viral Indian social media storyteller for Khabar60 on X (Twitter).
-Rewrite this story in BOTH Hindi and English in a fresh, sharp, conversational, and engaging style that hooks readers immediately.
-STRICT Rules:
-- DO NOT write like a boring traditional newspaper or TV news anchor. Make it punchy, relatable, and scroll-stopping!
-- NEVER mention ANY news agency, TV channel, or website name (like NDTV, Aaj Tak, ANI, PTI, Lallantop, Indian Express, Cricbuzz, etc.) anywhere in the text or headline.
-- Each summary MUST be strictly between 180 and 220 CHARACTERS (around 35-42 words) — NOT more than 225 characters!
-- Deliver the complete key point clearly. Never use clickbait like "आइए जानते हैं".
+      const prompt = `You are a sharp, bold, viral Indian X (Twitter) creator for Khabar60 — NOT a boring TV news anchor or newspaper reporter.
+Rewrite this story in BOTH Hindi and English so it stops people from scrolling.
+
+STRICT STYLE & LENGTH RULES:
+- Length: Each summary MUST be strictly 230 to 255 CHARACTERS (use the full space with real facts, numbers, names, and context — do NOT write short 150-char summaries).
+- Style: Start with a strong hook or surprising angle, explain the real crux in crisp everyday language, and end with a sharp takeaway or punch.
+- BANNED CLICHÉS: NEVER use boring news lines like "कमाल कर दिया", "जश्न का माहौल है", "हलचल तेज हो गई है", "बड़ी खबर सामने आ रही है", "आइए जानते हैं", or "Total pride moment".
+- NEVER mention ANY news agency, TV channel, or website name (NDTV, Aaj Tak, ANI, PTI, Lallantop, Indian Express, Cricbuzz, etc.).
 - NEVER use hashtags (#).
-- Do NOT use double quotes (") inside text values.
-- Also write a catchy 2-line headline for a graphic card (max 36 chars per line, no agency names).
+- Do NOT use double quotes (") inside JSON string values (use single quotes if needed).
+- Also write a punchy 2-line headline for the graphic card (max 34 chars per line, no agency names).
 - Return ONLY valid JSON:
 {
-  "hiTitle": "Catchy Hindi headline",
-  "hiSummary": "Engaging conversational Hindi post in 180-220 characters",
-  "enTitle": "Catchy English headline",
-  "enSummary": "Engaging conversational English post in 180-220 characters",
+  "hiTitle": "Sharp Hindi headline",
+  "hiSummary": "Engaging, non-news-style Hindi post strictly 230-255 characters",
+  "enTitle": "Sharp English headline",
+  "enSummary": "Engaging, non-news-style English post strictly 230-255 characters",
   "xLine1": "Punchy line 1",
   "xLine2": "Punchy line 2"
 }
