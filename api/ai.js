@@ -28,7 +28,7 @@ async function fetchTextSafe(url, ms = 3500, extraHeaders = {}) {
       redirect: 'follow',
       signal: ctrl.signal,
       headers: {
-        'User-Agent': 'BharatSnapNewsBot/1.0 (https://bharatsnap.vercel.app)',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
         ...extraHeaders
       }
     });
@@ -50,7 +50,9 @@ async function extractFromUrl(rawUrl) {
     const [, user, tweetId] = xMatch;
     result.source = `@${user} (X)`;
     try {
-      const fxText = await fetchTextSafe(`https://api.fxtwitter.com/${user}/status/${tweetId}`, 4000);
+      const fxText = await fetchTextSafe(`https://api.fxtwitter.com/${user}/status/${tweetId}`, 4000, {
+        'User-Agent': 'BharatSnapBot/1.0'
+      });
       if (fxText) {
         const data = JSON.parse(fxText);
         const tw = data.tweet;
@@ -98,9 +100,7 @@ async function extractFromUrl(rawUrl) {
   try {
     const host = new URL(url).hostname.replace(/^www\./, '');
     result.source = host.split('.')[0].toUpperCase();
-    const html = await fetchTextSafe(url, 4000, {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
-    });
+    const html = await fetchTextSafe(url, 4000);
     if (html) {
       const ogTitle = getMeta(html, 'og:title') || decodeHtml((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '');
       const ogDesc = getMeta(html, 'og:description') || getMeta(html, 'description');
@@ -125,75 +125,146 @@ async function extractFromUrl(rawUrl) {
 
 function isGoodPhotoUrl(u) {
   if (!u || !u.startsWith('http')) return false;
-  if (/\.svg(\?|$)|\.gif(\?|$)|favicon|logo|sprite|icon|placeholder|blank|1x1/i.test(u)) return false;
+  if (/\.svg(\?|$)|\.gif(\?|$)|shutterstock|gettyimages|alamy|istockphoto|dreamstime|123rf|depositphotos|vecteezy|freepik|favicon|sprite|placeholder|blank|1x1|googleusercontent\.com\/news/i.test(u)) {
+    return false;
+  }
   return true;
 }
 
-// 🔍 100% Verified Real Photo Search (Bing News RSS + Wikipedia + Wikimedia Commons — कभी ब्लॉक नहीं होते)
+// 🔍 1. DuckDuckGo Real Image Search (सटीक कीवर्ड के लिए असली हाई-क्वालिटी फोटो)
+async function searchDuckDuckGoImages(query) {
+  const found = [];
+  try {
+    const pageHtml = await fetchTextSafe(
+      `https://duckduckgo.com/?q=${encodeURIComponent(query)}&iax=images&ia=images`,
+      3000,
+      { 'Accept-Language': 'en-IN,en;q=0.9' }
+    );
+    const vqdMatch = pageHtml.match(/vqd=["']?([\d-]+)["']?/i) || pageHtml.match(/vqd=([\d-]+)/i);
+    if (!vqdMatch) return found;
+
+    const jsonText = await fetchTextSafe(
+      `https://duckduckgo.com/i.js?l=in-en&o=json&q=${encodeURIComponent(query)}&vqd=${encodeURIComponent(vqdMatch[1])}&f=,,,&p=1`,
+      3500,
+      {
+        'Referer': 'https://duckduckgo.com/',
+        'Accept': 'application/json, text/javascript, */*; q=0.01'
+      }
+    );
+    if (!jsonText) return found;
+    const data = JSON.parse(jsonText);
+    for (const r of (data.results || [])) {
+      const img = r.image || r.thumbnail;
+      if (isGoodPhotoUrl(img) && (r.width || 600) >= 400) {
+        found.push({ url: img, label: 'Web' });
+        if (found.length >= 6) break;
+      }
+    }
+  } catch {}
+  return found;
+}
+
+// 🔍 2. Bing News RSS → असली न्यूज़ आर्टिकल्स की High-Res og:image
+async function searchNewsArticlePhotos(query) {
+  const found = [];
+  try {
+    const xml = await fetchTextSafe(
+      `https://www.bing.com/news/search?q=${encodeURIComponent(query)}&format=rss&mkt=en-IN`,
+      3000
+    );
+    if (!xml) return found;
+
+    const blocks = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(m => m[1]).slice(0, 4);
+    const articleUrls = [];
+    const fallbackThumbs = [];
+
+    for (const b of blocks) {
+      const linkMatch = b.match(/<link>([^<]+)<\/link>/i);
+      if (linkMatch) {
+        const rawLink = decodeHtml(linkMatch[1]);
+        const realUrlMatch = rawLink.match(/[?&]url=([^&]+)/i);
+        if (realUrlMatch) {
+          articleUrls.push(decodeURIComponent(realUrlMatch[1]));
+        }
+      }
+      const thumbMatch = b.match(/<News:Image>([^<]+)<\/News:Image>/i);
+      if (thumbMatch) {
+        let tUrl = decodeHtml(thumbMatch[1]);
+        if (tUrl.includes('bing.com/th?id=')) {
+          tUrl = tUrl.replace(/&w=\d+/g, '').replace(/&h=\d+/g, '') + '&w=1000&h=600&c=7&rs=1&p=0';
+        }
+        if (isGoodPhotoUrl(tUrl)) fallbackThumbs.push({ url: tUrl, label: 'News' });
+      }
+    }
+
+    // टॉप 3 न्यूज़ आर्टिकल्स से असली हाई-रेज़ फोटो निकालें
+    const ogResults = await Promise.allSettled(
+      articleUrls.slice(0, 3).map(async u => {
+        const html = await fetchTextSafe(u, 2500);
+        if (!html) return '';
+        const og = getMeta(html, 'og:image') || getMeta(html, 'twitter:image');
+        return isGoodPhotoUrl(og) ? og : '';
+      })
+    );
+
+    for (const r of ogResults) {
+      if (r.status === 'fulfilled' && r.value) {
+        found.push({ url: r.value, label: 'News' });
+      }
+    }
+    for (const ft of fallbackThumbs) {
+      if (found.length < 4) found.push(ft);
+    }
+  } catch {}
+  return found;
+}
+
+// 🔍 3. Wikipedia (केवल बैकअप — किसी नेता/खिलाड़ी/कंपनी के लिए)
+async function searchWikiPhotos(query) {
+  const found = [];
+  try {
+    const jsonText = await fetchTextSafe(
+      `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=3&prop=pageimages&pithumbsize=1000&format=json`,
+      2500,
+      { 'User-Agent': 'BharatSnapNewsBot/1.0' }
+    );
+    if (!jsonText) return found;
+    const data = JSON.parse(jsonText);
+    const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+    for (const p of pages) {
+      if (p?.thumbnail?.source && isGoodPhotoUrl(p.thumbnail.source)) {
+        found.push({ url: p.thumbnail.source, label: 'Wiki' });
+      }
+    }
+  } catch {}
+  return found;
+}
+
 async function searchVerifiedRealPhotos(query) {
   const cleanQ = (query || '').replace(/[^\w\s-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
   if (!cleanQ) return [];
 
+  const [ddgRes, newsRes] = await Promise.allSettled([
+    searchDuckDuckGoImages(cleanQ),
+    searchNewsArticlePhotos(cleanQ)
+  ]);
+
   const photos = [];
-  const add = (url, label) => {
-    const clean = (url || '').replace(/&amp;/g, '&').trim();
-    if (isGoodPhotoUrl(clean) && !photos.some(p => p.url === clean)) {
-      photos.push({ url: clean, label });
+  const addList = list => {
+    for (const item of list) {
+      if (item && item.url && !photos.some(p => p.url === item.url)) {
+        photos.push(item);
+      }
     }
   };
 
-  await Promise.allSettled([
-    // 1. Bing News RSS — ताज़ा खबरों की असली न्यूज़ फोटो
-    (async () => {
-      const xml = await fetchTextSafe(
-        `https://www.bing.com/news/search?q=${encodeURIComponent(cleanQ)}&format=rss&mkt=en-IN`,
-        3500,
-        { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
-      );
-      if (!xml) return;
-      const matches = xml.matchAll(/<News:Image>([^<]+)<\/News:Image>/gi);
-      let count = 0;
-      for (const m of matches) {
-        let imgUrl = m[1].replace(/&amp;/g, '&').trim();
-        if (imgUrl.includes('bing.com/th?id=')) {
-          imgUrl = imgUrl.replace(/&w=\d+/g, '').replace(/&h=\d+/g, '') + '&w=1000&h=600&c=7&rs=1&p=0';
-        }
-        add(imgUrl, 'News');
-        if (++count >= 4) break;
-      }
-    })(),
+  if (newsRes.status === 'fulfilled') addList(newsRes.value);
+  if (ddgRes.status === 'fulfilled') addList(ddgRes.value);
 
-    // 2. Wikipedia Official API — नेताओं, क्रिकेटरों, जगहों और कंपनियों की सटीक असली फोटो
-    (async () => {
-      const jsonText = await fetchTextSafe(
-        `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(cleanQ)}&gsrlimit=4&prop=pageimages&pithumbsize=1000&format=json`,
-        3500
-      );
-      if (!jsonText) return;
-      const data = JSON.parse(jsonText);
-      const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
-      for (const p of pages) {
-        if (p?.thumbnail?.source) add(p.thumbnail.source, 'Wiki');
-      }
-    })(),
-
-    // 3. Wikimedia Commons Official API — रियल एडिटोरियल और इवेंट फोटो
-    (async () => {
-      const jsonText = await fetchTextSafe(
-        `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(cleanQ)}&gsrlimit=6&prop=imageinfo&iiprop=url|mime&iiurlwidth=1000&format=json`,
-        3500
-      );
-      if (!jsonText) return;
-      const data = JSON.parse(jsonText);
-      const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
-      for (const p of pages) {
-        const info = p?.imageinfo?.[0];
-        if (info && /^image\/(jpeg|jpg|png|webp)$/i.test(info.mime || '')) {
-          add(info.thumburl || info.url, 'Commons');
-        }
-      }
-    })()
-  ]);
+  if (photos.length < 3) {
+    const wiki = await searchWikiPhotos(cleanQ);
+    addList(wiki);
+  }
 
   return photos.slice(0, 8);
 }
@@ -284,28 +355,34 @@ async function runGeminiJson(prompt) {
 
 async function callGemini(title, summary) {
   const prompt = `You are the editor of BharatSnap, a fast, sharp Indian news brand on X (Twitter).
-Given the news below, return ONLY valid JSON with these 6 keys:
+Given the news below (even if the source news is in English), return ONLY valid JSON with these 8 keys:
 {
-  "hiSummary": "230 to 255 characters punchy Hindi X post. Conversational, sharp, factual, NO agency phrasing like 'रिपोर्ट के मुताबिक' or 'सूत्रों के अनुसार', NO hashtags, NO clickbait.",
+  "hiSummary": "230 to 255 characters punchy Hindi (Devanagari) X post. Conversational, sharp, factual, NO agency phrasing like 'रिपोर्ट के मुताबिक' or 'सूत्रों के अनुसार', NO hashtags, NO clickbait.",
   "enSummary": "230 to 255 characters punchy English X post. Sharp, factual, conversational, NO hashtags, NO clickbait.",
-  "xLine1": "Short bold headline line 1 (max 28 chars, Hindi or English matching main topic)",
-  "xLine2": "Short bold headline line 2 (max 28 chars)",
-  "imageQuery": "2 to 4 exact English keywords of the main person (politician, cricketer, celebrity), organization, team, or place in this news (e.g. 'Narendra Modi', 'Virat Kohli', 'ISRO rocket', 'Supreme Court of India'). Always in English.",
+  "hiLine1": "Short bold HINDI (Devanagari ONLY) card headline line 1 (max 26 chars). NEVER use English here.",
+  "hiLine2": "Short bold HINDI (Devanagari ONLY) card headline line 2 (max 26 chars). NEVER use English here.",
+  "enLine1": "Short bold English card headline line 1 (max 26 chars)",
+  "enLine2": "Short bold English card headline line 2 (max 26 chars)",
+  "imageQuery": "2 to 4 exact English keywords of the main person (politician, founder, cricketer, actor), company, or event named in the news for finding a real news photo (e.g. 'Ritesh Agarwal OYO', 'Narendra Modi', 'Virat Kohli India'). Never add generic words like 'logo' or 'building' unless needed.",
   "aiPrompt": "Short vivid English photojournalism scene description (12 to 20 words) capturing this news without text or logos."
 }
 
 News Title: ${title}
 News Details: ${summary || title}`;
 
-  return await runGeminiJson(prompt);
+  const data = await runGeminiJson(prompt);
+  // डिफ़ॉल्ट xLine1/xLine2 हमेशा हिंदी में रहें
+  data.xLine1 = data.hiLine1 || data.enLine1 || '';
+  data.xLine2 = data.hiLine2 || data.enLine2 || '';
+  return data;
 }
 
 async function extractImageKeywords(title, summary) {
   try {
-    const prompt = `Extract exact English search keywords for finding a REAL photograph of the main subject in this news.
+    const prompt = `Extract exact English search keywords for finding a REAL news photograph of the main person, company, team, or event in this news.
 Return ONLY valid JSON:
 {
-  "imageQuery": "2 to 4 exact English keywords of the main person, politician, sports player, team, company, city, or landmark in the news (e.g. 'Yogi Adityanath', 'Rohit Sharma cricket', 'Indian Parliament'). MUST be short and exact English.",
+  "imageQuery": "2 to 4 exact English keywords (e.g. 'Ritesh Agarwal OYO', 'Yogi Adityanath', 'Rohit Sharma cricket'). Short and exact English, no generic filler words.",
   "aiPrompt": "12 to 20 words realistic English photojournalism scene depicting this exact news topic, no text."
 }
 
@@ -331,7 +408,10 @@ export default async function handler(req, res) {
   if (req.method === 'GET' && req.query.proxy) {
     try {
       const imgRes = await fetch(req.query.proxy, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
+        }
       });
       if (!imgRes.ok) return res.status(404).end();
       const buf = Buffer.from(await imgRes.arrayBuffer());
@@ -404,7 +484,6 @@ export default async function handler(req, res) {
         });
       }
 
-      // 🔍 Real Photo Search (कभी चुपचाप AI फोटो नहीं देगा)
       const photos = await searchVerifiedRealPhotos(kw);
 
       if (mode === 'auto' && link && link.startsWith('http')) {
