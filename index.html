@@ -278,7 +278,8 @@
       const res = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'summarize', title: item.title, summary: item.summary })
+        body: JSON.stringify({ action: 'image', title: item.title, link: item.link })
+
       });
       const data = await res.json();
       if (data.error) throw new Error(data.error);
