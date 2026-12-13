@@ -19,20 +19,35 @@
 
     header {
       position: sticky; top: 0; z-index: 50;
-      background: rgba(11, 11, 12, 0.94); backdrop-filter: blur(10px);
+      background: rgba(11, 11, 12, 0.95); backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 19px; letter-spacing: -0.5px; }
-    .brand span { background: var(--yellow); color: #000; padding: 2px 7px; border-radius: 6px; font-size: 15px; }
+    .brand-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 5px; font-weight: 900; font-size: 18px; letter-spacing: -0.5px; }
+    .brand span { background: var(--yellow); color: #000; padding: 2px 6px; border-radius: 6px; font-size: 14px; }
+    .live-clock {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #141418; border: 1px solid #2e2e36; border-radius: 7px;
+      padding: 3px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px; font-weight: 800; color: var(--yellow); font-variant-numeric: tabular-nums;
+      letter-spacing: 0.4px;
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #ef4444;
+      box-shadow: 0 0 6px #ef4444; animation: blink 1s infinite;
+    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
     .header-actions { display: flex; align-items: center; gap: 6px; }
     .btn {
       border: 1px solid var(--border); background: #1c1c21; color: var(--text);
-      padding: 7px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+      padding: 6px 9px; border-radius: 8px; font-size: 12px; font-weight: 600;
       cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
     }
     .btn-yellow { background: var(--yellow); color: #000; border-color: var(--yellow); }
     .btn-outline-yellow { border-color: var(--yellow); color: var(--yellow); background: rgba(255, 214, 0, 0.08); }
+    .btn-red { background: #dc2626; color: #fff; border-color: #dc2626; }
     .btn-xs { padding: 4px 8px; font-size: 11px; border-radius: 6px; }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -104,7 +119,32 @@
     }
     canvas:active { cursor: grabbing; }
 
-    /* Square Thumbnails taaki Portrait, Square aur Wide sabka asli shape dikhe */
+    /* Active Multi-Photo & Merge Bar */
+    .active-bar {
+      display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      background: #101014; border: 1px solid #2e2e36; border-radius: 10px; padding: 8px 10px; margin-bottom: 10px;
+    }
+    .active-bar.show { display: flex; }
+    .active-thumbs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .mini-slot {
+      position: relative; width: 46px; height: 46px; border-radius: 6px; overflow: hidden;
+      border: 1.5px solid var(--yellow); background: #000;
+    }
+    .mini-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .mini-slot button {
+      position: absolute; top: 0; right: 0; width: 18px; height: 18px; border: none;
+      background: rgba(220,38,38,0.92); color: #fff; font-size: 11px; font-weight: 900;
+      cursor: pointer; line-height: 1;
+    }
+
+    /* Video Controls Bar */
+    .video-bar {
+      display: none; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
+      background: #161016; border: 1px solid #4c1d95; border-left: 3px solid var(--yellow);
+      border-radius: 10px; padding: 9px 10px; margin-bottom: 10px;
+    }
+    .video-bar.show { display: flex; }
+
     .photo-strip {
       display: none; gap: 8px; overflow-x: auto; padding: 6px 2px 10px; margin-bottom: 6px;
     }
@@ -138,14 +178,24 @@
     .field input[type="range"] { width: 100%; accent-color: var(--yellow); }
     .studio-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .empty { text-align: center; padding: 40px 20px; color: var(--muted); }
+    .file-label {
+      display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+    }
+    .file-label input { display: none; }
   </style>
 </head>
 <body>
 
 <header>
-  <div class="brand">Bharat<span>Snap</span></div>
+  <div class="brand-wrap">
+    <div class="brand">Bharat<span>Snap</span></div>
+    <div class="live-clock" title="Live IST Clock">
+      <span class="live-dot"></span>
+      <span id="liveClock">--:--:--</span>
+    </div>
+  </div>
   <div class="header-actions">
-    <button class="btn btn-outline-yellow" onclick="openManualStudio()">🔗 Link to Card</button>
+    <button class="btn btn-outline-yellow" onclick="openManualStudio()">🔗 Link</button>
     <button class="btn" id="langBtn" onclick="toggleLang()">ALL</button>
     <button class="btn btn-yellow" id="refreshBtn" onclick="loadNews()">↻ Refresh</button>
   </div>
@@ -190,32 +240,70 @@
 
     <canvas id="xCanvas" width="1080" height="1080"></canvas>
 
-    <!-- Real Photo Thumbnails Strip (All Sizes) -->
+    <!-- Video Mode Controls (Video upload hone par dikhega) -->
+    <div class="video-bar" id="videoBar">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-xs btn-yellow" type="button" id="vidPlayBtn" onclick="toggleVideoPlay()">⏸ Pause</button>
+        <button class="btn btn-xs btn-red" type="button" id="vidRecBtn" onclick="toggleVideoRecord()">🔴 Record Video</button>
+        <button class="btn btn-xs" type="button" onclick="grabVideoFrame()">📸 Save Frame</button>
+      </div>
+      <button class="btn btn-xs" type="button" onclick="clearStudioVideo()">✕ Remove Video</button>
+    </div>
+
+    <!-- Active Multi-Photo & Merge Bar -->
+    <div class="active-bar" id="activeBar">
+      <div class="active-thumbs" id="activeThumbs"></div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-xs" type="button" id="layoutSplitBtn" onclick="setMergeLayout('split')">Split</button>
+        <button class="btn btn-xs btn-outline-yellow" type="button" id="layoutBlendBtn" onclick="setMergeLayout('blend')">✨ Soft Merge</button>
+      </div>
+    </div>
+
+    <!-- Real Photo Thumbnails Strip -->
     <div class="photo-strip" id="photoStrip"></div>
 
-    <!-- Photo Search & Options -->
+    <!-- Photo / Multi-Photo / Video Upload & Search -->
     <div class="control-box">
       <div class="field">
-        <label>Photo Search Keywords (Naam ya topic likhein — jaise: Narendra Modi, Virat Kohli)</label>
+        <label>
+          <span>Photo Search Keywords</span>
+          <button class="btn btn-xs" type="button" id="multiAddToggle" onclick="toggleMultiAdd()">+ Add Mode: OFF</button>
+        </label>
         <input type="text" id="photoKeywords" placeholder="Jaise: Narendra Modi, Virat Kohli, ISRO..." />
       </div>
       <div class="field">
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <button class="btn btn-yellow" type="button" onclick="searchRealPhotos()">🔍 Search Real Photos</button>
-          <button class="btn btn-outline-yellow" type="button" onclick="openGoogleImagesTab()">🌐 Google Images ↗</button>
-          <button class="btn" type="button" onclick="regenStudioPhoto()">✨ AI Photo</button>
-          <input type="file" accept="image/*" onchange="uploadStudioImg(event)" style="font-size:12px;color:#9ca3af;max-width:190px;" />
+          <button class="btn btn-yellow" type="button" onclick="searchRealPhotos()">🔍 Search Real</button>
+          <button class="btn btn-outline-yellow" type="button" onclick="openGoogleImagesTab()">🌐 Google ↗</button>
+          <button class="btn" type="button" onclick="aiMergePhoto()">✨ AI Merge</button>
+          <button class="btn" type="button" onclick="regenStudioPhoto()">🎨 AI Photo</button>
+        </div>
+      </div>
+      <div class="field">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <label class="btn btn-outline-yellow file-label">
+            📷 Upload Photos (1-4)
+            <input type="file" accept="image/*" multiple onchange="uploadStudioImgs(event, false)" />
+          </label>
+          <label class="btn file-label">
+            ➕ Add Extra Photo
+            <input type="file" accept="image/*" multiple onchange="uploadStudioImgs(event, true)" />
+          </label>
+          <label class="btn btn-outline-yellow file-label">
+            🎬 Upload Video
+            <input type="file" accept="video/*" onchange="uploadStudioVideo(event)" />
+          </label>
         </div>
       </div>
     </div>
 
-    <!-- Card Height, Zoom & Position Controls -->
+    <!-- Card Size, Zoom & Position Controls -->
     <div class="control-box">
       <div class="field">
         <label>
-          <span>Card Size: <span id="cardHVal" style="color:#FFD600;">Square / Free</span> (Photo nahi kategi)</span>
+          <span>Card Size: <span id="cardHVal" style="color:#FFD600;">1080×1080</span> (Photo nahi kategi)</span>
           <span style="display:flex;gap:4px;">
-            <button class="btn btn-xs" type="button" onclick="setHeightPreset(0)">Auto (No 16:9)</button>
+            <button class="btn btn-xs" type="button" onclick="setHeightPreset(0)">Auto</button>
             <button class="btn btn-xs" type="button" onclick="setHeightPreset(1080)">Square 1:1</button>
           </span>
         </label>
@@ -299,6 +387,21 @@
 </div>
 
 <script>
+  // Live Digital Watch (Har second update — BharatSnap ke bagal mein)
+  function updateLiveClock() {
+    const el = document.getElementById('liveClock');
+    if (!el) return;
+    const now = new Date();
+    el.textContent = now.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true
+    }).toUpperCase();
+  }
+  updateLiveClock();
+  setInterval(updateLiveClock, 1000);
+
   let allItems = [];
   let currentCat = 'All';
   let currentLang = 'ALL';
@@ -306,8 +409,18 @@
   let imgCache = {};
   let activeStudioItem = null;
   let activeStudioAi = null;
-  let studioImgObj = null;
+
+  // Multi-Image & Video State
+  let studioImages = []; // [{ img, previewUrl }] max 4
+  let multiAddMode = false;
+  let mergeLayout = 'blend'; // 'blend' (Soft Merge) or 'split'
   let studioStatus = '';
+
+  let studioVideoEl = null;
+  let studioVideoUrl = '';
+  let videoRafId = null;
+  let mediaRecorder = null;
+  let recordedChunks = [];
 
   const SOCIAL_TABS = new Set(['YouTube', 'Shorts', 'Instagram', 'Facebook']);
 
@@ -348,6 +461,51 @@
     renderCanvas();
   }
 
+  function toggleMultiAdd() {
+    multiAddMode = !multiAddMode;
+    const btn = document.getElementById('multiAddToggle');
+    btn.textContent = multiAddMode ? '+ Add Mode: ON' : '+ Add Mode: OFF';
+    btn.classList.toggle('btn-yellow', multiAddMode);
+  }
+
+  function setMergeLayout(mode) {
+    mergeLayout = mode;
+    document.getElementById('layoutSplitBtn').classList.toggle('btn-yellow', mode === 'split');
+    document.getElementById('layoutBlendBtn').classList.toggle('btn-yellow', mode === 'blend');
+    renderCanvas();
+  }
+
+  function updateActivePhotosUI() {
+    const bar = document.getElementById('activeBar');
+    const wrap = document.getElementById('activeThumbs');
+    if (studioVideoEl || studioImages.length === 0) {
+      bar.classList.remove('show');
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.innerHTML = '';
+    studioImages.forEach((item, idx) => {
+      const slot = document.createElement('div');
+      slot.className = 'mini-slot';
+      const img = document.createElement('img');
+      img.src = item.previewUrl || item.img.src;
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.textContent = '×';
+      del.onclick = () => {
+        studioImages.splice(idx, 1);
+        updateActivePhotosUI();
+        renderCanvas();
+      };
+      slot.appendChild(img);
+      slot.appendChild(del);
+      wrap.appendChild(slot);
+    });
+    document.getElementById('layoutSplitBtn').style.display = studioImages.length >= 2 ? 'inline-flex' : 'none';
+    document.getElementById('layoutBlendBtn').style.display = studioImages.length === 2 ? 'inline-flex' : 'none';
+    bar.classList.add('show');
+  }
+
   (function setupCanvasDrag() {
     const canvas = document.getElementById('xCanvas');
     let dragging = false;
@@ -358,7 +516,7 @@
     }
 
     function onStart(e) {
-      if (!studioImgObj) return;
+      if (!studioVideoEl && !studioImages.length) return;
       dragging = true;
       const p = getPoint(e);
       startX = p.x;
@@ -569,18 +727,19 @@
       card.onclick = () => {
         strip.querySelectorAll('.thumb-card').forEach(c => c.classList.remove('active'));
         card.classList.add('active');
+        clearStudioVideo();
         document.getElementById('cardHSlider').value = 0;
         resetImageTransform();
-        loadStudioImage(p.url);
+        loadStudioImage(p.url, multiAddMode);
       };
       strip.appendChild(card);
     });
     strip.classList.add('show');
   }
 
-  function loadStudioImage(src) {
+  function loadStudioImage(src, append = false) {
     if (!src) return;
-    studioStatus = 'Loading photo...';
+    if (!append) studioStatus = 'Loading photo...';
     renderCanvas();
 
     const urls = src.startsWith('http')
@@ -594,7 +753,7 @@
     let idx = 0;
     function tryNext() {
       if (idx >= urls.length) {
-        studioStatus = 'Ye photo load nahi hui — dusri thumbnail ya Google Images use karein';
+        studioStatus = 'Ye photo load nahi hui — dusri thumbnail ya Google use karein';
         renderCanvas();
         return;
       }
@@ -602,8 +761,15 @@
       const img = new Image();
       if (step.cors) img.crossOrigin = 'anonymous';
       img.onload = () => {
-        studioImgObj = img;
+        if (append && studioImages.length < 4) {
+          studioImages.push({ img, previewUrl: step.url });
+        } else if (append && studioImages.length >= 4) {
+          studioImages[3] = { img, previewUrl: step.url };
+        } else {
+          studioImages = [{ img, previewUrl: step.url }];
+        }
         studioStatus = '';
+        updateActivePhotosUI();
         renderCanvas();
       };
       img.onerror = () => tryNext();
@@ -622,8 +788,10 @@
       return;
     }
 
-    studioImgObj = null;
+    clearStudioVideo();
+    if (!multiAddMode) studioImages = [];
     studioStatus = manualKw ? `Searching real photos: "${manualKw}"...` : 'Finding key names & real photos...';
+    updateActivePhotosUI();
     renderCanvas();
 
     try {
@@ -644,13 +812,13 @@
       }
       if (data.photos && data.photos.length) {
         renderPhotoStrip(data.photos);
-        loadStudioImage(data.photos[0].url);
+        loadStudioImage(data.photos[0].url, multiAddMode);
         return;
       }
     } catch {}
 
     renderPhotoStrip([]);
-    studioStatus = 'Real photo nahi mili — Keyword badlein ya 🌐 Google Images kholein';
+    studioStatus = 'Real photo nahi mili — Keyword badlein ya 🌐 Google kholein';
     renderCanvas();
   }
 
@@ -660,6 +828,46 @@
       || activeStudioItem?.title
       || 'India latest news';
     window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(kw)}`, '_blank', 'noopener');
+  }
+
+  // AI Merge Photo (Dono/saare subjects ko AI se ek composite image mein merge karna)
+  async function aiMergePhoto() {
+    const manualKw = document.getElementById('photoKeywords').value.trim();
+    const topic = activeStudioItem?.title || document.getElementById('xLine1').value.trim();
+    const summary = activeStudioItem?.summary || document.getElementById('xTweetText').value.trim();
+
+    if (!manualKw && !topic) {
+      alert('Pehle Photo Keywords ya Headline likhein (jaise: Modi Rahul parliament).');
+      return;
+    }
+
+    clearStudioVideo();
+    studioImages = [];
+    updateActivePhotosUI();
+    studioStatus = 'AI Merged Composite Image bana raha hai...';
+    renderCanvas();
+
+    try {
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'image',
+          title: topic,
+          summary,
+          mode: 'ai_merge',
+          searchQuery: manualKw
+        })
+      });
+      const data = await res.json();
+      if (data.image) {
+        loadStudioImage(data.image, false);
+        return;
+      }
+    } catch {}
+
+    studioStatus = 'AI Merge fail hua — 2 real photos upload karke ✨ Soft Merge use karein';
+    renderCanvas();
   }
 
   async function regenStudioPhoto() {
@@ -672,7 +880,9 @@
       return;
     }
 
-    studioImgObj = null;
+    clearStudioVideo();
+    if (!multiAddMode) studioImages = [];
+    updateActivePhotosUI();
     studioStatus = 'Creating Square AI News Photo...';
     renderCanvas();
 
@@ -691,12 +901,179 @@
       });
       const data = await res.json();
       if (data.image) {
-        loadStudioImage(data.image);
+        loadStudioImage(data.image, multiAddMode);
         return;
       }
     } catch {}
 
-    studioStatus = 'AI photo fail hui — 🔍 Search Real Photos ya Upload use karein';
+    studioStatus = 'AI photo fail hui — 🔍 Search Real ya Upload use karein';
+    renderCanvas();
+  }
+
+  // Multi-Image Upload (1 se 4 photos ek saath ya extra add karein)
+  function uploadStudioImgs(e, append = false) {
+    const files = Array.from(e.target.files || []).slice(0, 4);
+    if (!files.length) return;
+    clearStudioVideo();
+    if (!append) studioImages = [];
+
+    files.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          if (studioImages.length < 4) {
+            studioImages.push({ img, previewUrl: ev.target.result });
+          }
+          studioStatus = '';
+          document.getElementById('cardHSlider').value = 0;
+          resetImageTransform();
+          updateActivePhotosUI();
+          renderCanvas();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = '';
+  }
+
+  // Video Upload + Live Branded Preview + Frame Grab + Video Recording
+  function uploadStudioVideo(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    clearStudioVideo();
+
+    studioVideoUrl = URL.createObjectURL(file);
+    const vid = document.createElement('video');
+    vid.src = studioVideoUrl;
+    vid.loop = true;
+    vid.playsInline = true;
+    vid.crossOrigin = 'anonymous';
+
+    vid.onloadeddata = () => {
+      studioVideoEl = vid;
+      studioImages = [];
+      studioStatus = '';
+      updateActivePhotosUI();
+      document.getElementById('videoBar').classList.add('show');
+      document.getElementById('vidPlayBtn').textContent = '⏸ Pause';
+      vid.play().catch(() => {});
+      startVideoLoop();
+    };
+    e.target.value = '';
+  }
+
+  function startVideoLoop() {
+    if (videoRafId) cancelAnimationFrame(videoRafId);
+    function tick() {
+      if (!studioVideoEl) return;
+      renderCanvas();
+      videoRafId = requestAnimationFrame(tick);
+    }
+    tick();
+  }
+
+  function toggleVideoPlay() {
+    if (!studioVideoEl) return;
+    const btn = document.getElementById('vidPlayBtn');
+    if (studioVideoEl.paused) {
+      studioVideoEl.play().catch(() => {});
+      btn.textContent = '⏸ Pause';
+    } else {
+      studioVideoEl.pause();
+      btn.textContent = '▶ Play';
+    }
+  }
+
+  function grabVideoFrame() {
+    if (!studioVideoEl) return;
+    renderCanvas();
+    downloadCard();
+  }
+
+  function toggleVideoRecord() {
+    if (!studioVideoEl) return;
+    const btn = document.getElementById('vidRecBtn');
+
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      mediaRecorder.stop();
+      btn.textContent = '🔴 Record Video';
+      return;
+    }
+
+    if (typeof MediaRecorder === 'undefined') {
+      alert('Is browser mein video recording supported nahi hai. Chrome update karein ya 📸 Save Frame use karein.');
+      return;
+    }
+
+    try {
+      const canvas = document.getElementById('xCanvas');
+      const canvasStream = canvas.captureStream(30);
+      const tracks = [...canvasStream.getVideoTracks()];
+
+      try {
+        const vStream = studioVideoEl.captureStream ? studioVideoEl.captureStream() : (studioVideoEl.mozCaptureStream ? studioVideoEl.mozCaptureStream() : null);
+        if (vStream) {
+          vStream.getAudioTracks().forEach(t => tracks.push(t));
+        }
+      } catch {}
+
+      const combined = new MediaStream(tracks);
+      const mimeTypes = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8', 'video/webm'];
+      const chosenMime = mimeTypes.find(m => MediaRecorder.isTypeSupported(m)) || '';
+
+      recordedChunks = [];
+      mediaRecorder = chosenMime ? new MediaRecorder(combined, { mimeType: chosenMime }) : new MediaRecorder(combined);
+
+      mediaRecorder.ondataavailable = ev => {
+        if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        const type = chosenMime || 'video/webm';
+        const ext = type.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(recordedChunks, { type });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `bharatsnap-video.${ext}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 6000);
+        btn.textContent = '🔴 Record Video';
+      };
+
+      if (studioVideoEl.paused) {
+        studioVideoEl.play().catch(() => {});
+        document.getElementById('vidPlayBtn').textContent = '⏸ Pause';
+      }
+
+      mediaRecorder.start();
+      btn.textContent = '⏹ Stop & Save Video';
+    } catch (err) {
+      alert('Video recording error: ' + err.message);
+    }
+  }
+
+  function clearStudioVideo() {
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      try { mediaRecorder.stop(); } catch {}
+    }
+    if (videoRafId) {
+      cancelAnimationFrame(videoRafId);
+      videoRafId = null;
+    }
+    if (studioVideoEl) {
+      studioVideoEl.pause();
+      studioVideoEl.src = '';
+      studioVideoEl = null;
+    }
+    if (studioVideoUrl) {
+      URL.revokeObjectURL(studioVideoUrl);
+      studioVideoUrl = '';
+    }
+    document.getElementById('videoBar').classList.remove('show');
+    document.getElementById('vidRecBtn').textContent = '🔴 Record Video';
     renderCanvas();
   }
 
@@ -726,10 +1103,11 @@
   }
 
   function openManualStudio() {
+    clearStudioVideo();
     activeStudioItem = { id: 'link_' + Date.now(), title: '', summary: '', link: '', source: '' };
     activeStudioAi = null;
-    studioImgObj = null;
-    studioStatus = 'Upar X / YouTube / News link paste karein';
+    studioImages = [];
+    studioStatus = 'Upar X / YouTube / News link paste karein ya Photo/Video upload karein';
 
     document.getElementById('studioTitle').textContent = '🔗 Link to BharatSnap Card';
     document.getElementById('manualBox').classList.add('show');
@@ -741,6 +1119,7 @@
     document.getElementById('studioLangSwitch').style.display = 'none';
     document.getElementById('cardHSlider').value = 0;
     renderPhotoStrip([]);
+    updateActivePhotosUI();
     resetImageTransform();
     updateXLink();
 
@@ -755,11 +1134,13 @@
       return;
     }
 
+    clearStudioVideo();
     const btn = document.getElementById('manualGenBtn');
     btn.disabled = true;
     btn.textContent = 'Reading Link & Making Card...';
-    studioImgObj = null;
+    studioImages = [];
     renderPhotoStrip([]);
+    updateActivePhotosUI();
     resetImageTransform();
     studioStatus = 'Link se news aur real photos nikal raha hai...';
     renderCanvas();
@@ -791,11 +1172,11 @@
 
       if (data.photos && data.photos.length) {
         renderPhotoStrip(data.photos);
-        loadStudioImage(data.photos[0].url);
+        loadStudioImage(data.photos[0].url, false);
       } else if (data.image) {
-        loadStudioImage(data.image);
+        loadStudioImage(data.image, false);
       } else {
-        studioStatus = 'Photo nahi mili — 🔍 Search Real Photos ya 🌐 Google Images dabayein';
+        studioStatus = 'Photo nahi mili — 🔍 Search Real ya 🌐 Google dabayein';
         renderCanvas();
       }
     } catch (e) {
@@ -809,6 +1190,7 @@
   }
 
   async function openStudio(id) {
+    clearStudioVideo();
     const item = allItems.find(i => i.id === id);
     if (!item) return;
     activeStudioItem = item;
@@ -833,44 +1215,41 @@
     document.getElementById('xTweetText').value = formatTweet(bodyText, srcName);
     updateXLink();
 
-    studioImgObj = null;
+    studioImages = [];
+    updateActivePhotosUI();
     studioStatus = 'Loading photo...';
     document.getElementById('studioModal').classList.add('open');
     renderCanvas();
 
     let src = imgCache[id] || item.image;
     if (src) {
-      loadStudioImage(src);
+      loadStudioImage(src, false);
     } else {
       const fetched = await genImage(id, null);
-      if (fetched) loadStudioImage(fetched);
+      if (fetched) loadStudioImage(fetched, false);
       else {
-        studioStatus = 'Photo nahi mili — 🔍 Search Real Photos ya 🌐 Google Images dabayein';
+        studioStatus = 'Photo nahi mili — 🔍 Search Real ya 🌐 Google dabayein';
         renderCanvas();
       }
     }
   }
 
   function closeStudio() {
+    clearStudioVideo();
     document.getElementById('studioModal').classList.remove('open');
   }
 
-  function uploadStudioImg(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const img = new Image();
-      img.onload = () => {
-        studioImgObj = img;
-        studioStatus = '';
-        document.getElementById('cardHSlider').value = 0;
-        resetImageTransform();
-        renderCanvas();
-      };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
+  // Helper: Draw image cover-fitted inside a box (used for Multi-Image Collage)
+  function drawCoverInBox(ctx, img, x, y, boxW, boxH, zoom = 1, offX = 0, offY = 0) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, boxW, boxH);
+    ctx.clip();
+    const scale = Math.max(boxW / img.width, boxH / img.height) * zoom;
+    const w = img.width * scale;
+    const h = img.height * scale;
+    ctx.drawImage(img, x + (boxW - w) / 2 + offX, y + (boxH - h) / 2 + offY, w, h);
+    ctx.restore();
   }
 
   function renderCanvas() {
@@ -878,18 +1257,23 @@
     const ctx = canvas.getContext('2d');
     const W = 1080;
     const manualH = parseInt(document.getElementById('cardHSlider').value, 10) || 0;
-    let H = 1080; // Default Square — kabhi 16:9 nahi banega
+    let H = 1080;
 
     if (manualH >= 500) {
       H = manualH;
-    } else if (studioImgObj && studioImgObj.width > 0 && studioImgObj.height > 0) {
-      const naturalH = Math.round(W * (studioImgObj.height / studioImgObj.width));
-      // Agar photo wide (16:9) hai toh minimum Square (1080x1080) rahega; portrait/tall photo apne exact Free Size mein rahegi
-      H = Math.max(1080, Math.min(2000, naturalH));
+    } else if (studioVideoEl && studioVideoEl.videoWidth > 0 && studioVideoEl.videoHeight > 0) {
+      const natH = Math.round(W * (studioVideoEl.videoHeight / studioVideoEl.videoWidth));
+      H = Math.max(1080, Math.min(1920, natH));
+    } else if (studioImages.length === 1 && studioImages[0].img.width > 0) {
+      const img0 = studioImages[0].img;
+      const natH = Math.round(W * (img0.height / img0.width));
+      H = Math.max(1080, Math.min(2000, natH));
     }
 
-    canvas.width = W;
-    canvas.height = H;
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
 
     const zoom = parseFloat(document.getElementById('zoomSlider').value) || 1;
     const posX = parseInt(document.getElementById('posXSlider').value, 10) || 0;
@@ -907,34 +1291,100 @@
     ctx.fillStyle = '#0b0b0c';
     ctx.fillRect(0, 0, W, H);
 
-    if (studioImgObj) {
-      // Exact fit scale — photo chahe kisi bhi size ki ho, bilkul nahi kategi
-      const fitScale = Math.min(W / studioImgObj.width, H / studioImgObj.height);
-      const drawW = studioImgObj.width * fitScale * zoom;
-      const drawH = studioImgObj.height * fitScale * zoom;
+    // 1. Video Mode Rendering
+    if (studioVideoEl && studioVideoEl.readyState >= 2) {
+      const vw = studioVideoEl.videoWidth || 1080;
+      const vh = studioVideoEl.videoHeight || 1080;
+      const fitScale = Math.min(W / vw, H / vh);
+      const drawW = vw * fitScale * zoom;
+      const drawH = vh * fitScale * zoom;
+      const baseY = drawH < H - 140 ? Math.max(96, Math.round((H - drawH) * 0.36)) : Math.round((H - drawH) / 2);
+      ctx.drawImage(studioVideoEl, (W - drawW) / 2 + posX, baseY + posY, drawW, drawH);
+    }
+    // 2. Single Image Mode (No-Crop Square / Free Size)
+    else if (studioImages.length === 1) {
+      const img = studioImages[0].img;
+      const fitScale = Math.min(W / img.width, H / img.height);
+      const drawW = img.width * fitScale * zoom;
+      const drawH = img.height * fitScale * zoom;
 
-      // Agar wide photo Square card mein hai toh peeche dark blur background bharein
       if (drawH < H - 4 || drawW < W - 4) {
-        const bgScale = Math.max(W / studioImgObj.width, H / studioImgObj.height) * 1.1;
-        const bgW = studioImgObj.width * bgScale;
-        const bgH = studioImgObj.height * bgScale;
+        const bgScale = Math.max(W / img.width, H / img.height) * 1.1;
+        const bgW = img.width * bgScale;
+        const bgH = img.height * bgScale;
         ctx.save();
         try { ctx.filter = 'blur(28px) brightness(0.42)'; } catch {}
-        ctx.drawImage(studioImgObj, (W - bgW) / 2, (H - bgH) / 2, bgW, bgH);
+        ctx.drawImage(img, (W - bgW) / 2, (H - bgH) / 2, bgW, bgH);
         ctx.restore();
         ctx.fillStyle = 'rgba(11, 11, 12, 0.35)';
         ctx.fillRect(0, 0, W, H);
       }
 
       const baseY = drawH < H - 140 ? Math.max(96, Math.round((H - drawH) * 0.36)) : Math.round((H - drawH) / 2);
-      ctx.drawImage(studioImgObj, (W - drawW) / 2 + posX, baseY + posY, drawW, drawH);
-    } else if (studioStatus) {
+      ctx.drawImage(img, (W - drawW) / 2 + posX, baseY + posY, drawW, drawH);
+    }
+    // 3. Two Images Mode (Soft Merge OR Side-by-Side Split)
+    else if (studioImages.length === 2) {
+      const img1 = studioImages[0].img;
+      const img2 = studioImages[1].img;
+      if (mergeLayout === 'blend') {
+        // Seamless TV-News Style Merge
+        drawCoverInBox(ctx, img1, 0, 0, Math.round(W * 0.62), H, zoom, posX, posY);
+
+        const off = document.createElement('canvas');
+        off.width = W;
+        off.height = H;
+        const octx = off.getContext('2d');
+        drawCoverInBox(octx, img2, Math.round(W * 0.38), 0, Math.round(W * 0.62), H, zoom, posX, posY);
+
+        // Smooth horizontal fade mask in the center
+        octx.globalCompositeOperation = 'destination-in';
+        const mask = octx.createLinearGradient(W * 0.38, 0, W * 0.62, 0);
+        mask.addColorStop(0, 'rgba(0,0,0,0)');
+        mask.addColorStop(1, 'rgba(0,0,0,1)');
+        octx.fillStyle = mask;
+        octx.fillRect(0, 0, W, H);
+
+        ctx.drawImage(off, 0, 0);
+      } else {
+        const half = Math.floor(W / 2);
+        drawCoverInBox(ctx, img1, 0, 0, half - 3, H, zoom, posX, posY);
+        drawCoverInBox(ctx, img2, half + 3, 0, W - half - 3, H, zoom, posX, posY);
+        ctx.fillStyle = '#FFD600';
+        ctx.fillRect(half - 3, 0, 6, H);
+      }
+    }
+    // 4. Three Images Collage (2 Top + 1 Bottom)
+    else if (studioImages.length === 3) {
+      const halfW = Math.floor(W / 2);
+      const halfH = Math.floor(H / 2);
+      drawCoverInBox(ctx, studioImages[0].img, 0, 0, halfW - 3, halfH - 3, zoom, posX, posY);
+      drawCoverInBox(ctx, studioImages[1].img, halfW + 3, 0, W - halfW - 3, halfH - 3, zoom, posX, posY);
+      drawCoverInBox(ctx, studioImages[2].img, 0, halfH + 3, W, H - halfH - 3, zoom, posX, posY);
+      ctx.fillStyle = '#0b0b0c';
+      ctx.fillRect(halfW - 3, 0, 6, halfH);
+      ctx.fillRect(0, halfH - 3, W, 6);
+    }
+    // 5. Four Images Grid (2x2)
+    else if (studioImages.length >= 4) {
+      const halfW = Math.floor(W / 2);
+      const halfH = Math.floor(H / 2);
+      drawCoverInBox(ctx, studioImages[0].img, 0, 0, halfW - 3, halfH - 3, zoom, posX, posY);
+      drawCoverInBox(ctx, studioImages[1].img, halfW + 3, 0, W - halfW - 3, halfH - 3, zoom, posX, posY);
+      drawCoverInBox(ctx, studioImages[2].img, 0, halfH + 3, halfW - 3, H - halfH - 3, zoom, posX, posY);
+      drawCoverInBox(ctx, studioImages[3].img, halfW + 3, halfH + 3, W - halfW - 3, H - halfH - 3, zoom, posX, posY);
+      ctx.fillStyle = '#0b0b0c';
+      ctx.fillRect(halfW - 3, 0, 6, H);
+      ctx.fillRect(0, halfH - 3, W, 6);
+    }
+    else if (studioStatus) {
       ctx.fillStyle = '#9ca3af';
       ctx.font = '600 26px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(studioStatus, W / 2, H / 2 - 40, W - 80);
     }
 
+    // Bottom Gradient
     const gradHeight = Math.max(280, fontSize * 5.2);
     const gradStart = Math.max(0, H - gradHeight);
     const grad = ctx.createLinearGradient(0, gradStart, 0, H);
@@ -983,6 +1433,7 @@
       ctx.fillRect(startX + segW * 2, barY, totalW - segW * 2, barH);
     }
 
+    // Headline Line 1 & Line 2
     const l1 = document.getElementById('xLine1').value.trim();
     const l2 = document.getElementById('xLine2').value.trim();
     const lineGap = Math.round(fontSize * 1.28);
