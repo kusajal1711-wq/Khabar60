@@ -116,7 +116,9 @@ async function extractFromUrl(rawUrl) {
 
       result.title = ogTitle;
       result.text = `${ogTitle}. ${ogDesc} ${paras}`.trim().slice(0, 1400);
-      if (ogImg && ogImg.startsWith('http')) result.image = ogImg;
+      if (ogImg && ogImg.startsWith('http') && !/googleusercontent\.com\/news/i.test(ogImg)) {
+        result.image = ogImg;
+      }
     }
   } catch {}
 
@@ -131,40 +133,7 @@ function isGoodPhotoUrl(u) {
   return true;
 }
 
-// 1. DuckDuckGo Real Image Search (Original aspect ratio — no forced crop)
-async function searchDuckDuckGoImages(query) {
-  const found = [];
-  try {
-    const pageHtml = await fetchTextSafe(
-      `https://duckduckgo.com/?q=${encodeURIComponent(query)}&iax=images&ia=images`,
-      3000,
-      { 'Accept-Language': 'en-IN,en;q=0.9' }
-    );
-    const vqdMatch = pageHtml.match(/vqd=["']?([\d-]+)["']?/i) || pageHtml.match(/vqd=([\d-]+)/i);
-    if (!vqdMatch) return found;
-
-    const jsonText = await fetchTextSafe(
-      `https://duckduckgo.com/i.js?l=in-en&o=json&q=${encodeURIComponent(query)}&vqd=${encodeURIComponent(vqdMatch[1])}&f=,,,&p=1`,
-      3500,
-      {
-        'Referer': 'https://duckduckgo.com/',
-        'Accept': 'application/json, text/javascript, */*; q=0.01'
-      }
-    );
-    if (!jsonText) return found;
-    const data = JSON.parse(jsonText);
-    for (const r of (data.results || [])) {
-      const img = r.image || r.thumbnail;
-      if (isGoodPhotoUrl(img) && (r.width || 600) >= 400) {
-        found.push({ url: img, label: 'Web' });
-        if (found.length >= 6) break;
-      }
-    }
-  } catch {}
-  return found;
-}
-
-// 2. Bing News RSS — Real article photos without forced 16:9 crop
+// 1. News Article Photos (असली न्यूज़ आर्टिकल की हाई-रेज़ फोटो)
 async function searchNewsArticlePhotos(query) {
   const found = [];
   try {
@@ -191,8 +160,7 @@ async function searchNewsArticlePhotos(query) {
       if (thumbMatch) {
         let tUrl = decodeHtml(thumbMatch[1]);
         if (tUrl.includes('bing.com/th?id=')) {
-          // Forced crop (c=7 & fixed height) hataya — original ratio preserve rahega
-          tUrl = tUrl.replace(/&w=\d+/g, '').replace(/&h=\d+/g, '').replace(/&c=\d+/g, '') + '&w=1200';
+          tUrl = tUrl.replace(/&w=\d+/g, '').replace(/&h=\d+/g, '').replace(/&c=\d+/g, '') + '&w=1080';
         }
         if (isGoodPhotoUrl(tUrl)) fallbackThumbs.push({ url: tUrl, label: 'News' });
       }
@@ -219,24 +187,43 @@ async function searchNewsArticlePhotos(query) {
   return found;
 }
 
-// 3. Wikipedia Backup
-async function searchWikiPhotos(query) {
+// 2. Wikipedia + Wikimedia Commons (नेताओं/खिलाड़ियों की पोर्ट्रेट और एडिटोरियल फोटो — कभी ब्लॉक नहीं होती)
+async function searchWikiAndCommons(query) {
   const found = [];
-  try {
-    const jsonText = await fetchTextSafe(
-      `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=3&prop=pageimages&pithumbsize=1000&format=json`,
-      2500,
-      { 'User-Agent': 'BharatSnapNewsBot/1.0' }
-    );
-    if (!jsonText) return found;
-    const data = JSON.parse(jsonText);
-    const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
-    for (const p of pages) {
-      if (p?.thumbnail?.source && isGoodPhotoUrl(p.thumbnail.source)) {
-        found.push({ url: p.thumbnail.source, label: 'Wiki' });
+  await Promise.allSettled([
+    (async () => {
+      const txt = await fetchTextSafe(
+        `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=4&prop=pageimages&pithumbsize=1080&format=json`,
+        3000,
+        { 'User-Agent': 'BharatSnapNewsBot/1.0' }
+      );
+      if (!txt) return;
+      const data = JSON.parse(txt);
+      const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+      for (const p of pages) {
+        if (p?.thumbnail?.source && isGoodPhotoUrl(p.thumbnail.source)) {
+          found.push({ url: p.thumbnail.source, label: 'Portrait' });
+        }
       }
-    }
-  } catch {}
+    })(),
+    (async () => {
+      const txt = await fetchTextSafe(
+        `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(query)}&gsrlimit=4&prop=imageinfo&iiprop=url|mime&iiurlwidth=1080&format=json`,
+        3000,
+        { 'User-Agent': 'BharatSnapNewsBot/1.0' }
+      );
+      if (!txt) return;
+      const data = JSON.parse(txt);
+      const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+      for (const p of pages) {
+        const info = p?.imageinfo?.[0];
+        if (info && /^image\/(jpeg|jpg|png|webp)$/i.test(info.mime || '')) {
+          const u = info.thumburl || info.url;
+          if (isGoodPhotoUrl(u)) found.push({ url: u, label: 'Photo' });
+        }
+      }
+    })()
+  ]);
   return found;
 }
 
@@ -244,9 +231,9 @@ async function searchVerifiedRealPhotos(query) {
   const cleanQ = (query || '').replace(/[^\w\s-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
   if (!cleanQ) return [];
 
-  const [ddgRes, newsRes] = await Promise.allSettled([
-    searchDuckDuckGoImages(cleanQ),
-    searchNewsArticlePhotos(cleanQ)
+  const [newsRes, wikiRes] = await Promise.allSettled([
+    searchNewsArticlePhotos(cleanQ),
+    searchWikiAndCommons(cleanQ)
   ]);
 
   const photos = [];
@@ -258,18 +245,12 @@ async function searchVerifiedRealPhotos(query) {
     }
   };
 
-  if (ddgRes.status === 'fulfilled') addList(ddgRes.value);
   if (newsRes.status === 'fulfilled') addList(newsRes.value);
-
-  if (photos.length < 3) {
-    const wiki = await searchWikiPhotos(cleanQ);
-    addList(wiki);
-  }
+  if (wikiRes.status === 'fulfilled') addList(wikiRes.value);
 
   return photos.slice(0, 8);
 }
 
-// Square 1080x1080 AI News Photo (Not YouTube thumbnail 16:9)
 function makeAiImageUrl(promptText) {
   const clean = (promptText || 'breaking news editorial photo India')
     .replace(/[^\w\s,.-]/g, ' ')
@@ -364,7 +345,7 @@ Given the news below (even if the source news is in English), return ONLY valid 
   "hiLine2": "Short bold HINDI (Devanagari ONLY) card headline line 2 (max 26 chars). NEVER use English here.",
   "enLine1": "Short bold English card headline line 1 (max 26 chars)",
   "enLine2": "Short bold English card headline line 2 (max 26 chars)",
-  "imageQuery": "2 to 4 exact English keywords of the main person (politician, founder, cricketer, actor), company, or event named in the news for finding a real news photo (e.g. 'Ritesh Agarwal OYO', 'Narendra Modi', 'Virat Kohli India'). Never add generic words like 'logo' or 'building' unless needed.",
+  "imageQuery": "2 to 4 exact English keywords of the main person (politician, founder, cricketer, actor), company, or event named in the news for finding a real news photo (e.g. 'Ritesh Agarwal OYO', 'Narendra Modi', 'Virat Kohli India').",
   "aiPrompt": "Short vivid English photojournalism scene description (12 to 20 words) capturing this news without text or logos."
 }
 
@@ -382,7 +363,7 @@ async function extractImageKeywords(title, summary) {
     const prompt = `Extract exact English search keywords for finding a REAL news photograph of the main person, company, team, or event in this news.
 Return ONLY valid JSON:
 {
-  "imageQuery": "2 to 4 exact English keywords (e.g. 'Ritesh Agarwal OYO', 'Yogi Adityanath', 'Rohit Sharma cricket'). Short and exact English, no generic filler words.",
+  "imageQuery": "2 to 4 exact English keywords (e.g. 'Yusuf Pathan Mahua Moitra', 'Yogi Adityanath', 'Rohit Sharma cricket'). Short and exact English.",
   "aiPrompt": "12 to 20 words realistic English photojournalism scene depicting this exact news topic, no text."
 }
 
@@ -489,7 +470,7 @@ export default async function handler(req, res) {
       if (mode === 'auto' && link && link.startsWith('http')) {
         const ext = await extractFromUrl(link);
         if (ext.image) {
-          photos.unshift({ url: ext.image, label: 'Agency' });
+          photos.unshift({ url: ext.image, label: 'Article' });
         }
       }
 
