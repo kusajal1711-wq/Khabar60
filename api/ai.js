@@ -127,74 +127,86 @@ async function extractFromUrl(rawUrl) {
 
 function isGoodPhotoUrl(u) {
   if (!u || !u.startsWith('http')) return false;
-  if (/\.svg(\?|$)|\.gif(\?|$)|shutterstock|gettyimages|alamy|istockphoto|dreamstime|123rf|depositphotos|vecteezy|freepik|favicon|sprite|placeholder|blank|1x1|googleusercontent\.com\/news/i.test(u)) {
+  if (/\.svg(\?|$)\vert{}\.gif(\?\vert{}$)|shutterstock|gettyimages|alamy|istockphoto|dreamstime|123rf|depositphotos|vecteezy|freepik|favicon|sprite|placeholder|blank|1x1|googleusercontent\.com\/news/i.test(u)) {
     return false;
   }
   return true;
 }
 
-// 1. News Article Photos (असली न्यूज़ आर्टिकल की हाई-रेज़ फोटो)
-async function searchNewsArticlePhotos(query) {
+// 1. DuckDuckGo Images (All Sizes: Square, Portrait, Landscape)
+async function searchDuckDuckGoImages(query) {
   const found = [];
   try {
-    const xml = await fetchTextSafe(
-      `https://www.bing.com/news/search?q=${encodeURIComponent(query)}&format=rss&mkt=en-IN`,
-      3000
+    const pageHtml = await fetchTextSafe(
+      `https://duckduckgo.com/?q=${encodeURIComponent(query)}&iax=images&ia=images`,
+      3000,
+      { 'Accept-Language': 'en-IN,en;q=0.9' }
     );
-    if (!xml) return found;
+    const vqdMatch = pageHtml.match(/vqd=["']?([\d-]+)["']?/i) || pageHtml.match(/vqd=([\d-]+)/i);
+    if (!vqdMatch) return found;
 
-    const blocks = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(m => m[1]).slice(0, 4);
-    const articleUrls = [];
-    const fallbackThumbs = [];
-
-    for (const b of blocks) {
-      const linkMatch = b.match(/<link>([^<]+)<\/link>/i);
-      if (linkMatch) {
-        const rawLink = decodeHtml(linkMatch[1]);
-        const realUrlMatch = rawLink.match(/[?&]url=([^&]+)/i);
-        if (realUrlMatch) {
-          articleUrls.push(decodeURIComponent(realUrlMatch[1]));
-        }
+    const jsonText = await fetchTextSafe(
+      `https://duckduckgo.com/i.js?l=in-en&o=json&q=${encodeURIComponent(query)}&vqd=${encodeURIComponent(vqdMatch[1])}&f=,,,&p=1`,
+      3200,
+      {
+        'Referer': 'https://duckduckgo.com/',
+        'Accept': 'application/json, text/javascript, */*; q=0.01'
       }
-      const thumbMatch = b.match(/<News:Image>([^<]+)<\/News:Image>/i);
-      if (thumbMatch) {
-        let tUrl = decodeHtml(thumbMatch[1]);
-        if (tUrl.includes('bing.com/th?id=')) {
-          tUrl = tUrl.replace(/&w=\d+/g, '').replace(/&h=\d+/g, '').replace(/&c=\d+/g, '') + '&w=1080';
-        }
-        if (isGoodPhotoUrl(tUrl)) fallbackThumbs.push({ url: tUrl, label: 'News' });
-      }
-    }
-
-    const ogResults = await Promise.allSettled(
-      articleUrls.slice(0, 3).map(async u => {
-        const html = await fetchTextSafe(u, 2500);
-        if (!html) return '';
-        const og = getMeta(html, 'og:image') || getMeta(html, 'twitter:image');
-        return isGoodPhotoUrl(og) ? og : '';
-      })
     );
+    if (!jsonText) return found;
+    const data = JSON.parse(jsonText);
+    const results = (data.results || []).filter(r => isGoodPhotoUrl(r.image || r.thumbnail) && (r.width || 500) >= 350);
 
-    for (const r of ogResults) {
-      if (r.status === 'fulfilled' && r.value) {
-        found.push({ url: r.value, label: 'News' });
-      }
-    }
-    for (const ft of fallbackThumbs) {
-      if (found.length < 4) found.push(ft);
+    // Square aur Portrait photos ko pehle rakhein, phir baaki sizes
+    results.sort((a, b) => {
+      const ra = (a.height || 1) / (a.width || 1);
+      const rb = (b.height || 1) / (b.width || 1);
+      const scoreA = ra >= 0.8 ? 1 : 0;
+      const scoreB = rb >= 0.8 ? 1 : 0;
+      return scoreB - scoreA;
+    });
+
+    for (const r of results) {
+      const img = r.image || r.thumbnail;
+      const ratio = (r.height || 1) / (r.width || 1);
+      const tag = ratio > 1.15 ? 'Portrait' : ratio >= 0.85 ? 'Square' : 'Web';
+      found.push({ url: img, label: tag });
+      if (found.length >= 5) break;
     }
   } catch {}
   return found;
 }
 
-// 2. Wikipedia + Wikimedia Commons (नेताओं/खिलाड़ियों की पोर्ट्रेट और एडिटोरियल फोटो — कभी ब्लॉक नहीं होती)
+// 2. Bing Images (No wide filter — All Sizes: Square, Portrait, Tall)
+async function searchBingAllSizes(query) {
+  const found = [];
+  try {
+    const html = await fetchTextSafe(
+      `https://www.bing.com/images/search?q=${encodeURIComponent(query)}&qft=+filterui:imagesize-large`,
+      3200,
+      { 'Accept-Language': 'en-IN,en;q=0.9' }
+    );
+    if (!html) return found;
+    const matches = html.matchAll(/murl&quot;:&quot;(https?:\/\/[^&]+)&quot;/gi);
+    for (const m of matches) {
+      const u = m[1].replace(/\\u003d/g, '=').replace(/\\u0026/g, '&').replace(/&amp;/g, '&').trim();
+      if (isGoodPhotoUrl(u) && !found.some(p => p.url === u)) {
+        found.push({ url: u, label: 'Search' });
+        if (found.length >= 4) break;
+      }
+    }
+  } catch {}
+  return found;
+}
+
+// 3. Wikipedia + Wikimedia Commons (Real Portraits & Square/Vertical Editorial Photos)
 async function searchWikiAndCommons(query) {
   const found = [];
   await Promise.allSettled([
     (async () => {
       const txt = await fetchTextSafe(
         `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=4&prop=pageimages&pithumbsize=1080&format=json`,
-        3000,
+        2800,
         { 'User-Agent': 'BharatSnapNewsBot/1.0' }
       );
       if (!txt) return;
@@ -209,7 +221,7 @@ async function searchWikiAndCommons(query) {
     (async () => {
       const txt = await fetchTextSafe(
         `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(query)}&gsrlimit=4&prop=imageinfo&iiprop=url|mime&iiurlwidth=1080&format=json`,
-        3000,
+        2800,
         { 'User-Agent': 'BharatSnapNewsBot/1.0' }
       );
       if (!txt) return;
@@ -227,30 +239,64 @@ async function searchWikiAndCommons(query) {
   return found;
 }
 
+// 4. News Article Photos (Max 2 — taaki sirf 16:9 news photos strip par kabza na karein)
+async function searchNewsArticlePhotos(query) {
+  const found = [];
+  try {
+    const xml = await fetchTextSafe(
+      `https://www.bing.com/news/search?q=${encodeURIComponent(query)}&format=rss&mkt=en-IN`,
+      2800
+    );
+    if (!xml) return found;
+    const blocks = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(m => m[1]).slice(0, 3);
+    for (const b of blocks) {
+      const thumbMatch = b.match(/<News:Image>([^<]+)<\/News:Image>/i);
+      if (thumbMatch) {
+        let tUrl = decodeHtml(thumbMatch[1]);
+        if (tUrl.includes('bing.com/th?id=')) {
+          tUrl = tUrl.replace(/&w=\d+/g, '').replace(/&h=\d+/g, '').replace(/&c=\d+/g, '') + '&w=1080';
+        }
+        if (isGoodPhotoUrl(tUrl)) found.push({ url: tUrl, label: 'News' });
+      }
+      if (found.length >= 2) break;
+    }
+  } catch {}
+  return found;
+}
+
 async function searchVerifiedRealPhotos(query) {
   const cleanQ = (query || '').replace(/[^\w\s-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
   if (!cleanQ) return [];
 
-  const [newsRes, wikiRes] = await Promise.allSettled([
-    searchNewsArticlePhotos(cleanQ),
-    searchWikiAndCommons(cleanQ)
+  const [ddgRes, bingRes, wikiRes, newsRes] = await Promise.allSettled([
+    searchDuckDuckGoImages(cleanQ),
+    searchBingAllSizes(cleanQ),
+    searchWikiAndCommons(cleanQ),
+    searchNewsArticlePhotos(cleanQ)
   ]);
 
   const photos = [];
-  const addList = list => {
+  const addList = (list, limit = 10) => {
+    let added = 0;
     for (const item of list) {
+      if (added >= limit) break;
       if (item && item.url && !photos.some(p => p.url === item.url)) {
         photos.push(item);
+        added++;
       }
     }
   };
 
-  if (newsRes.status === 'fulfilled') addList(newsRes.value);
-  if (wikiRes.status === 'fulfilled') addList(wikiRes.value);
+  // Har size ki mix photos (Portrait, Square, Search, News)
+  if (ddgRes.status === 'fulfilled') addList(ddgRes.value, 4);
+  if (wikiRes.status === 'fulfilled') addList(wikiRes.value, 3);
+  if (bingRes.status === 'fulfilled') addList(bingRes.value, 3);
+  if (newsRes.status === 'fulfilled') addList(newsRes.value, 2);
 
-  return photos.slice(0, 8);
+  return photos.slice(0, 10);
 }
 
+// Square 1080x1080 AI News Photo
 function makeAiImageUrl(promptText) {
   const clean = (promptText || 'breaking news editorial photo India')
     .replace(/[^\w\s,.-]/g, ' ')
