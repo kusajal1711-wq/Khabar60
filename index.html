@@ -175,7 +175,7 @@
 <div class="modal-bg" id="studioModal">
   <div class="modal">
     <div class="modal-head">
-      <h2 id="studioTitle">BharatSnap Studio (Free Size)</h2>
+      <h2 id="studioTitle">BharatSnap Studio</h2>
       <button class="btn" onclick="closeStudio()">✕ Close</button>
     </div>
 
@@ -187,7 +187,7 @@
       <button class="btn btn-yellow" id="manualGenBtn" type="button" onclick="generateFromLink()" style="width:100%;justify-content:center;padding:9px;">✨ Fetch Link & Make BharatSnap Card</button>
     </div>
 
-    <canvas id="xCanvas" width="1080" height="1080"></canvas>
+    <canvas id="xCanvas" width="1200" height="1080"></canvas>
 
     <!-- Real Photo Thumbnails Strip -->
     <div class="photo-strip" id="photoStrip"></div>
@@ -208,8 +208,18 @@
       </div>
     </div>
 
-    <!-- Image Zoom & Position Controls -->
+    <!-- Card Height, Zoom & Position Controls -->
     <div class="control-box">
+      <div class="field">
+        <label>
+          <span>Card Height: <span id="cardHVal" style="color:#FFD600;">Auto</span> (फोटो बिना कटे बड़ा कार्ड)</span>
+          <span style="display:flex;gap:4px;">
+            <button class="btn btn-xs" type="button" onclick="setHeightPreset(0)">Free Size</button>
+            <button class="btn btn-xs" type="button" onclick="setHeightPreset(1080)">News Card</button>
+          </span>
+        </label>
+        <input type="range" id="cardHSlider" min="0" max="1500" step="20" value="0" oninput="renderCanvas()" />
+      </div>
       <div class="field">
         <label>
           <span>Image Zoom: <span id="zoomVal" style="color:#FFD600;">1.00x</span> (Photo par drag bhi kar sakte hain)</span>
@@ -297,6 +307,7 @@
   let activeStudioAi = null;
   let studioImgObj = null;
   let studioStatus = '';
+  let isGalleryUpload = false;
 
   const SOCIAL_TABS = new Set(['YouTube', 'Shorts', 'Instagram', 'Facebook']);
 
@@ -322,6 +333,11 @@
     document.getElementById('color1').value = '#FFD600';
     document.getElementById('color2').value = '#FFFFFF';
     saveHeadlineStyle();
+    renderCanvas();
+  }
+
+  function setHeightPreset(val) {
+    document.getElementById('cardHSlider').value = val;
     renderCanvas();
   }
 
@@ -553,6 +569,7 @@
       card.onclick = () => {
         strip.querySelectorAll('.thumb-card').forEach(c => c.classList.remove('active'));
         card.classList.add('active');
+        isGalleryUpload = false;
         resetImageTransform();
         loadStudioImage(p.url);
       };
@@ -587,6 +604,13 @@
       img.onload = () => {
         studioImgObj = img;
         studioStatus = '';
+        // अगर 16:9 चौड़ी न्यूज़/सर्च फोटो है तो अपने आप 1080px न्यूज़ कार्ड साइज सेट करें (बिना फोटो काटे)
+        const naturalH = Math.round(1200 * (img.height / img.width));
+        if (!isGalleryUpload && naturalH < 850) {
+          document.getElementById('cardHSlider').value = 1080;
+        } else {
+          document.getElementById('cardHSlider').value = 0;
+        }
         renderCanvas();
       };
       img.onerror = () => tryNext();
@@ -605,6 +629,7 @@
       return;
     }
 
+    isGalleryUpload = false;
     studioImgObj = null;
     studioStatus = manualKw ? `Searching real photos: "${manualKw}"...` : 'Finding key names & real photos...';
     renderCanvas();
@@ -655,6 +680,7 @@
       return;
     }
 
+    isGalleryUpload = false;
     studioImgObj = null;
     studioStatus = 'Creating AI News Photo...';
     renderCanvas();
@@ -712,6 +738,7 @@
     activeStudioItem = { id: 'link_' + Date.now(), title: '', summary: '', link: '', source: '' };
     activeStudioAi = null;
     studioImgObj = null;
+    isGalleryUpload = false;
     studioStatus = 'Upar X / YouTube / News link paste karein';
 
     document.getElementById('studioTitle').textContent = '🔗 Link to BharatSnap Card';
@@ -722,6 +749,7 @@
     document.getElementById('xLine2').value = '';
     document.getElementById('xTweetText').value = '';
     document.getElementById('studioLangSwitch').style.display = 'none';
+    document.getElementById('cardHSlider').value = 0;
     renderPhotoStrip([]);
     resetImageTransform();
     updateXLink();
@@ -740,6 +768,7 @@
     const btn = document.getElementById('manualGenBtn');
     btn.disabled = true;
     btn.textContent = 'Reading Link & Making Card...';
+    isGalleryUpload = false;
     studioImgObj = null;
     renderPhotoStrip([]);
     resetImageTransform();
@@ -796,11 +825,13 @@
     activeStudioItem = item;
     const ai = aiCache[id] || null;
     activeStudioAi = ai;
+    isGalleryUpload = false;
 
-    document.getElementById('studioTitle').textContent = 'BharatSnap Studio (Free Size)';
+    document.getElementById('studioTitle').textContent = 'BharatSnap Studio';
     document.getElementById('manualBox').classList.remove('show');
     document.getElementById('studioLangSwitch').style.display = ai ? 'inline-flex' : 'none';
     document.getElementById('photoKeywords').value = ai?.imageQuery || '';
+    document.getElementById('cardHSlider').value = 0;
     renderPhotoStrip([]);
 
     const words = item.title.split(' ');
@@ -839,12 +870,14 @@
   function uploadStudioImg(e) {
     const file = e.target.files[0];
     if (!file) return;
+    isGalleryUpload = true;
     const reader = new FileReader();
     reader.onload = ev => {
       const img = new Image();
       img.onload = () => {
         studioImgObj = img;
         studioStatus = '';
+        document.getElementById('cardHSlider').value = 0; // गैलरी फोटो हमेशा अपने असली Free Size में
         resetImageTransform();
         renderCanvas();
       };
@@ -857,12 +890,14 @@
     const canvas = document.getElementById('xCanvas');
     const ctx = canvas.getContext('2d');
     const W = 1200;
+    const manualH = parseInt(document.getElementById('cardHSlider').value, 10) || 0;
     let H = 1080;
 
-    // 100% Free Size — har photo (gallery, search ya news) apne exact natural ratio mein fit hogi
-    if (studioImgObj && studioImgObj.width > 0 && studioImgObj.height > 0) {
+    if (manualH >= 500) {
+      H = manualH;
+    } else if (studioImgObj && studioImgObj.width > 0 && studioImgObj.height > 0) {
       H = Math.round(W * (studioImgObj.height / studioImgObj.width));
-      H = Math.max(360, Math.min(2400, H));
+      H = Math.max(400, Math.min(2400, H));
     }
 
     canvas.width = W;
@@ -875,6 +910,7 @@
     const color1 = document.getElementById('color1').value || '#FFD600';
     const color2 = document.getElementById('color2').value || '#FFFFFF';
 
+    document.getElementById('cardHVal').textContent = manualH >= 500 ? `${manualH}px` : 'Free Size';
     document.getElementById('zoomVal').textContent = zoom.toFixed(2) + 'x';
     document.getElementById('posXVal').textContent = posX;
     document.getElementById('posYVal').textContent = posY;
@@ -884,11 +920,26 @@
     ctx.fillRect(0, 0, W, H);
 
     if (studioImgObj) {
-      // Exact fit scale — zoom 1.00x par ek bhi pixel nahi katega
-      const scale = Math.min(W / studioImgObj.width, H / studioImgObj.height) * zoom;
-      const w = studioImgObj.width * scale;
-      const h = studioImgObj.height * scale;
-      ctx.drawImage(studioImgObj, (W - w) / 2 + posX, (H - h) / 2 + posY, w, h);
+      const fitScale = Math.min(W / studioImgObj.width, H / studioImgObj.height);
+      const drawW = studioImgObj.width * fitScale * zoom;
+      const drawH = studioImgObj.height * fitScale * zoom;
+
+      // अगर कार्ड फोटो से लंबा है (No-Crop Mode), तो पीछे डार्क ब्लर बैकग्राउंड भरें
+      if (drawH < H - 4 || drawW < W - 4) {
+        const bgScale = Math.max(W / studioImgObj.width, H / studioImgObj.height) * 1.08;
+        const bgW = studioImgObj.width * bgScale;
+        const bgH = studioImgObj.height * bgScale;
+        ctx.save();
+        try { ctx.filter = 'blur(26px) brightness(0.45)'; } catch {}
+        ctx.drawImage(studioImgObj, (W - bgW) / 2, (H - bgH) / 2, bgW, bgH);
+        ctx.restore();
+        ctx.fillStyle = 'rgba(11, 11, 12, 0.35)';
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // मुख्य फोटो बिना 1% भी काटे ऊपर-सेंटर में रखें ताकि नीचे हेडलाइन साफ़ दिखे
+      const baseY = drawH < H - 140 ? Math.max(96, Math.round((H - drawH) * 0.32)) : Math.round((H - drawH) / 2);
+      ctx.drawImage(studioImgObj, (W - drawW) / 2 + posX, baseY + posY, drawW, drawH);
     } else if (studioStatus) {
       ctx.fillStyle = '#9ca3af';
       ctx.font = '600 28px sans-serif';
@@ -905,6 +956,7 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, gradStart, W, H - gradStart);
 
+    // BharatSnap Badge + Tricolor Bar
     const b1 = document.getElementById('badge1').value.trim();
     const b2 = document.getElementById('badge2').value.trim();
     if (b1 || b2) {
