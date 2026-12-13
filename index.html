@@ -104,18 +104,19 @@
     }
     canvas:active { cursor: grabbing; }
 
+    /* Square Thumbnails taaki Portrait, Square aur Wide sabka asli shape dikhe */
     .photo-strip {
       display: none; gap: 8px; overflow-x: auto; padding: 6px 2px 10px; margin-bottom: 6px;
     }
     .photo-strip.show { display: flex; }
     .thumb-card {
-      position: relative; flex: 0 0 auto; width: 92px; height: 60px; border-radius: 8px;
-      overflow: hidden; border: 2px solid var(--border); cursor: pointer; background: #0e0e11;
+      position: relative; flex: 0 0 auto; width: 78px; height: 78px; border-radius: 8px;
+      overflow: hidden; border: 2px solid var(--border); cursor: pointer; background: #0b0b0c;
     }
     .thumb-card.active { border-color: var(--yellow); }
-    .thumb-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb-card img { width: 100%; height: 100%; object-fit: contain; display: block; }
     .thumb-badge {
-      position: absolute; bottom: 2px; right: 2px; background: rgba(0,0,0,0.8);
+      position: absolute; bottom: 2px; right: 2px; background: rgba(0,0,0,0.85);
       color: var(--yellow); font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 4px;
     }
 
@@ -187,9 +188,9 @@
       <button class="btn btn-yellow" id="manualGenBtn" type="button" onclick="generateFromLink()" style="width:100%;justify-content:center;padding:9px;">✨ Fetch Link & Make BharatSnap Card</button>
     </div>
 
-    <canvas id="xCanvas" width="1200" height="1080"></canvas>
+    <canvas id="xCanvas" width="1080" height="1080"></canvas>
 
-    <!-- Real Photo Thumbnails Strip -->
+    <!-- Real Photo Thumbnails Strip (All Sizes) -->
     <div class="photo-strip" id="photoStrip"></div>
 
     <!-- Photo Search & Options -->
@@ -212,13 +213,13 @@
     <div class="control-box">
       <div class="field">
         <label>
-          <span>Card Height: <span id="cardHVal" style="color:#FFD600;">Auto</span> (फोटो बिना कटे बड़ा कार्ड)</span>
+          <span>Card Size: <span id="cardHVal" style="color:#FFD600;">Square / Free</span> (Photo nahi kategi)</span>
           <span style="display:flex;gap:4px;">
-            <button class="btn btn-xs" type="button" onclick="setHeightPreset(0)">Free Size</button>
-            <button class="btn btn-xs" type="button" onclick="setHeightPreset(1080)">News Card</button>
+            <button class="btn btn-xs" type="button" onclick="setHeightPreset(0)">Auto (No 16:9)</button>
+            <button class="btn btn-xs" type="button" onclick="setHeightPreset(1080)">Square 1:1</button>
           </span>
         </label>
-        <input type="range" id="cardHSlider" min="0" max="1500" step="20" value="0" oninput="renderCanvas()" />
+        <input type="range" id="cardHSlider" min="0" max="1600" step="20" value="0" oninput="renderCanvas()" />
       </div>
       <div class="field">
         <label>
@@ -307,7 +308,6 @@
   let activeStudioAi = null;
   let studioImgObj = null;
   let studioStatus = '';
-  let isGalleryUpload = false;
 
   const SOCIAL_TABS = new Set(['YouTube', 'Shorts', 'Instagram', 'Facebook']);
 
@@ -569,7 +569,7 @@
       card.onclick = () => {
         strip.querySelectorAll('.thumb-card').forEach(c => c.classList.remove('active'));
         card.classList.add('active');
-        isGalleryUpload = false;
+        document.getElementById('cardHSlider').value = 0;
         resetImageTransform();
         loadStudioImage(p.url);
       };
@@ -604,13 +604,6 @@
       img.onload = () => {
         studioImgObj = img;
         studioStatus = '';
-        // अगर 16:9 चौड़ी न्यूज़/सर्च फोटो है तो अपने आप 1080px न्यूज़ कार्ड साइज सेट करें (बिना फोटो काटे)
-        const naturalH = Math.round(1200 * (img.height / img.width));
-        if (!isGalleryUpload && naturalH < 850) {
-          document.getElementById('cardHSlider').value = 1080;
-        } else {
-          document.getElementById('cardHSlider').value = 0;
-        }
         renderCanvas();
       };
       img.onerror = () => tryNext();
@@ -629,7 +622,6 @@
       return;
     }
 
-    isGalleryUpload = false;
     studioImgObj = null;
     studioStatus = manualKw ? `Searching real photos: "${manualKw}"...` : 'Finding key names & real photos...';
     renderCanvas();
@@ -680,9 +672,8 @@
       return;
     }
 
-    isGalleryUpload = false;
     studioImgObj = null;
-    studioStatus = 'Creating AI News Photo...';
+    studioStatus = 'Creating Square AI News Photo...';
     renderCanvas();
 
     try {
@@ -738,7 +729,6 @@
     activeStudioItem = { id: 'link_' + Date.now(), title: '', summary: '', link: '', source: '' };
     activeStudioAi = null;
     studioImgObj = null;
-    isGalleryUpload = false;
     studioStatus = 'Upar X / YouTube / News link paste karein';
 
     document.getElementById('studioTitle').textContent = '🔗 Link to BharatSnap Card';
@@ -768,7 +758,6 @@
     const btn = document.getElementById('manualGenBtn');
     btn.disabled = true;
     btn.textContent = 'Reading Link & Making Card...';
-    isGalleryUpload = false;
     studioImgObj = null;
     renderPhotoStrip([]);
     resetImageTransform();
@@ -825,7 +814,6 @@
     activeStudioItem = item;
     const ai = aiCache[id] || null;
     activeStudioAi = ai;
-    isGalleryUpload = false;
 
     document.getElementById('studioTitle').textContent = 'BharatSnap Studio';
     document.getElementById('manualBox').classList.remove('show');
@@ -870,14 +858,13 @@
   function uploadStudioImg(e) {
     const file = e.target.files[0];
     if (!file) return;
-    isGalleryUpload = true;
     const reader = new FileReader();
     reader.onload = ev => {
       const img = new Image();
       img.onload = () => {
         studioImgObj = img;
         studioStatus = '';
-        document.getElementById('cardHSlider').value = 0; // गैलरी फोटो हमेशा अपने असली Free Size में
+        document.getElementById('cardHSlider').value = 0;
         resetImageTransform();
         renderCanvas();
       };
@@ -889,15 +876,16 @@
   function renderCanvas() {
     const canvas = document.getElementById('xCanvas');
     const ctx = canvas.getContext('2d');
-    const W = 1200;
+    const W = 1080;
     const manualH = parseInt(document.getElementById('cardHSlider').value, 10) || 0;
-    let H = 1080;
+    let H = 1080; // Default Square — kabhi 16:9 nahi banega
 
     if (manualH >= 500) {
       H = manualH;
     } else if (studioImgObj && studioImgObj.width > 0 && studioImgObj.height > 0) {
-      H = Math.round(W * (studioImgObj.height / studioImgObj.width));
-      H = Math.max(400, Math.min(2400, H));
+      const naturalH = Math.round(W * (studioImgObj.height / studioImgObj.width));
+      // Agar photo wide (16:9) hai toh minimum Square (1080x1080) rahega; portrait/tall photo apne exact Free Size mein rahegi
+      H = Math.max(1080, Math.min(2000, naturalH));
     }
 
     canvas.width = W;
@@ -910,7 +898,7 @@
     const color1 = document.getElementById('color1').value || '#FFD600';
     const color2 = document.getElementById('color2').value || '#FFFFFF';
 
-    document.getElementById('cardHVal').textContent = manualH >= 500 ? `${manualH}px` : 'Free Size';
+    document.getElementById('cardHVal').textContent = manualH >= 500 ? `${manualH}px` : `${W}×${H}`;
     document.getElementById('zoomVal').textContent = zoom.toFixed(2) + 'x';
     document.getElementById('posXVal').textContent = posX;
     document.getElementById('posYVal').textContent = posY;
@@ -920,34 +908,34 @@
     ctx.fillRect(0, 0, W, H);
 
     if (studioImgObj) {
+      // Exact fit scale — photo chahe kisi bhi size ki ho, bilkul nahi kategi
       const fitScale = Math.min(W / studioImgObj.width, H / studioImgObj.height);
       const drawW = studioImgObj.width * fitScale * zoom;
       const drawH = studioImgObj.height * fitScale * zoom;
 
-      // अगर कार्ड फोटो से लंबा है (No-Crop Mode), तो पीछे डार्क ब्लर बैकग्राउंड भरें
+      // Agar wide photo Square card mein hai toh peeche dark blur background bharein
       if (drawH < H - 4 || drawW < W - 4) {
-        const bgScale = Math.max(W / studioImgObj.width, H / studioImgObj.height) * 1.08;
+        const bgScale = Math.max(W / studioImgObj.width, H / studioImgObj.height) * 1.1;
         const bgW = studioImgObj.width * bgScale;
         const bgH = studioImgObj.height * bgScale;
         ctx.save();
-        try { ctx.filter = 'blur(26px) brightness(0.45)'; } catch {}
+        try { ctx.filter = 'blur(28px) brightness(0.42)'; } catch {}
         ctx.drawImage(studioImgObj, (W - bgW) / 2, (H - bgH) / 2, bgW, bgH);
         ctx.restore();
         ctx.fillStyle = 'rgba(11, 11, 12, 0.35)';
         ctx.fillRect(0, 0, W, H);
       }
 
-      // मुख्य फोटो बिना 1% भी काटे ऊपर-सेंटर में रखें ताकि नीचे हेडलाइन साफ़ दिखे
-      const baseY = drawH < H - 140 ? Math.max(96, Math.round((H - drawH) * 0.32)) : Math.round((H - drawH) / 2);
+      const baseY = drawH < H - 140 ? Math.max(96, Math.round((H - drawH) * 0.36)) : Math.round((H - drawH) / 2);
       ctx.drawImage(studioImgObj, (W - drawW) / 2 + posX, baseY + posY, drawW, drawH);
     } else if (studioStatus) {
       ctx.fillStyle = '#9ca3af';
-      ctx.font = '600 28px sans-serif';
+      ctx.font = '600 26px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(studioStatus, W / 2, H / 2 - 40, W - 80);
     }
 
-    const gradHeight = Math.max(300, fontSize * 5.2);
+    const gradHeight = Math.max(280, fontSize * 5.2);
     const gradStart = Math.max(0, H - gradHeight);
     const grad = ctx.createLinearGradient(0, gradStart, 0, H);
     grad.addColorStop(0, 'rgba(0,0,0,0)');
@@ -960,28 +948,28 @@
     const b1 = document.getElementById('badge1').value.trim();
     const b2 = document.getElementById('badge2').value.trim();
     if (b1 || b2) {
-      ctx.font = '900 30px sans-serif';
-      const padX = 16;
+      ctx.font = '900 28px sans-serif';
+      const padX = 15;
       const w1 = b1 ? ctx.measureText(b1).width + padX * 2 : 0;
       const w2 = b2 ? ctx.measureText(b2).width + padX * 2 : 0;
       const totalW = w1 + w2;
-      const startX = W - totalW - 28;
-      const startY = 28;
-      const boxH = 52;
+      const startX = W - totalW - 26;
+      const startY = 26;
+      const boxH = 48;
 
       if (b1) {
         ctx.fillStyle = 'rgba(11, 11, 12, 0.92)';
         ctx.fillRect(startX, startY, w1, boxH);
         ctx.fillStyle = '#FFFFFF';
         ctx.textAlign = 'center';
-        ctx.fillText(b1, startX + w1 / 2, startY + 37);
+        ctx.fillText(b1, startX + w1 / 2, startY + 34);
       }
       if (b2) {
         ctx.fillStyle = '#FFD600';
         ctx.fillRect(startX + w1, startY, w2, boxH);
         ctx.fillStyle = '#000000';
         ctx.textAlign = 'center';
-        ctx.fillText(b2, startX + w1 + w2 / 2, startY + 37);
+        ctx.fillText(b2, startX + w1 + w2 / 2, startY + 34);
       }
 
       const segW = totalW / 3;
@@ -1003,15 +991,15 @@
 
     if (l1 && l2) {
       ctx.fillStyle = color1;
-      ctx.fillText(l1, 44, H - 36 - lineGap, W - 88);
+      ctx.fillText(l1, 40, H - 36 - lineGap, W - 80);
       ctx.fillStyle = color2;
-      ctx.fillText(l2, 44, H - 36, W - 88);
+      ctx.fillText(l2, 40, H - 36, W - 80);
     } else if (l1) {
       ctx.fillStyle = color1;
-      ctx.fillText(l1, 44, H - 42, W - 88);
+      ctx.fillText(l1, 40, H - 42, W - 80);
     } else if (l2) {
       ctx.fillStyle = color2;
-      ctx.fillText(l2, 44, H - 42, W - 88);
+      ctx.fillText(l2, 40, H - 42, W - 80);
     }
   }
 
