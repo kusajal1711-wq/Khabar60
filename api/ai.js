@@ -127,13 +127,12 @@ async function extractFromUrl(rawUrl) {
 
 function isGoodPhotoUrl(u) {
   if (!u || !u.startsWith('http')) return false;
-  if (/\.svg(\?|$)\vert{}\.gif(\?\vert{}$)|shutterstock|gettyimages|alamy|istockphoto|dreamstime|123rf|depositphotos|vecteezy|freepik|favicon|sprite|placeholder|blank|1x1|googleusercontent\.com\/news/i.test(u)) {
+  if (/\.svg(\?|$)|\.gif(\?|$)|shutterstock|gettyimages|alamy|istockphoto|dreamstime|123rf|depositphotos|vecteezy|freepik|favicon|sprite|placeholder|blank|1x1|googleusercontent\.com\/news/i.test(u)) {
     return false;
   }
   return true;
 }
 
-// 1. DuckDuckGo Images (All Sizes: Square, Portrait, Landscape)
 async function searchDuckDuckGoImages(query) {
   const found = [];
   try {
@@ -157,13 +156,10 @@ async function searchDuckDuckGoImages(query) {
     const data = JSON.parse(jsonText);
     const results = (data.results || []).filter(r => isGoodPhotoUrl(r.image || r.thumbnail) && (r.width || 500) >= 350);
 
-    // Square aur Portrait photos ko pehle rakhein, phir baaki sizes
     results.sort((a, b) => {
       const ra = (a.height || 1) / (a.width || 1);
       const rb = (b.height || 1) / (b.width || 1);
-      const scoreA = ra >= 0.8 ? 1 : 0;
-      const scoreB = rb >= 0.8 ? 1 : 0;
-      return scoreB - scoreA;
+      return (rb >= 0.8 ? 1 : 0) - (ra >= 0.8 ? 1 : 0);
     });
 
     for (const r of results) {
@@ -177,7 +173,6 @@ async function searchDuckDuckGoImages(query) {
   return found;
 }
 
-// 2. Bing Images (No wide filter — All Sizes: Square, Portrait, Tall)
 async function searchBingAllSizes(query) {
   const found = [];
   try {
@@ -199,7 +194,6 @@ async function searchBingAllSizes(query) {
   return found;
 }
 
-// 3. Wikipedia + Wikimedia Commons (Real Portraits & Square/Vertical Editorial Photos)
 async function searchWikiAndCommons(query) {
   const found = [];
   await Promise.allSettled([
@@ -239,7 +233,6 @@ async function searchWikiAndCommons(query) {
   return found;
 }
 
-// 4. News Article Photos (Max 2 — taaki sirf 16:9 news photos strip par kabza na karein)
 async function searchNewsArticlePhotos(query) {
   const found = [];
   try {
@@ -287,7 +280,6 @@ async function searchVerifiedRealPhotos(query) {
     }
   };
 
-  // Har size ki mix photos (Portrait, Square, Search, News)
   if (ddgRes.status === 'fulfilled') addList(ddgRes.value, 4);
   if (wikiRes.status === 'fulfilled') addList(wikiRes.value, 3);
   if (bingRes.status === 'fulfilled') addList(bingRes.value, 3);
@@ -296,14 +288,13 @@ async function searchVerifiedRealPhotos(query) {
   return photos.slice(0, 10);
 }
 
-// Square 1080x1080 AI News Photo
 function makeAiImageUrl(promptText) {
   const clean = (promptText || 'breaking news editorial photo India')
     .replace(/[^\w\s,.-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 180);
-  const q = encodeURIComponent(`${clean}, realistic editorial photojournalism, crisp lighting, no text, no watermark`);
+    .slice(0, 200);
+  const q = encodeURIComponent(`${clean}, realistic editorial photojournalism, dramatic studio lighting, no text, no watermark`);
   return `https://image.pollinations.ai/prompt/${q}?width=1080&height=1080&nologo=true&seed=${Date.now() % 99999}`;
 }
 
@@ -426,6 +417,24 @@ News Details: ${summary || title}`;
   }
 }
 
+async function buildAiMergePrompt(title, summary, keywords) {
+  try {
+    const prompt = `Create a single dramatic, realistic composite editorial news artwork prompt that seamlessly merges the key subjects/elements of this news story into one unified square visual (like a high-end news magazine cover or TV breaking news composite graphic).
+Return ONLY valid JSON:
+{
+  "mergePrompt": "18 to 26 words vivid English description merging the key subjects/locations/symbols of this story seamlessly in one frame, photorealistic editorial style, no text, no logos."
+}
+
+Keywords: ${keywords}
+News Title: ${title}
+News Details: ${summary || title}`;
+    const data = await runGeminiJson(prompt);
+    return (data.mergePrompt || '').trim();
+  } catch {
+    return `dramatic seamless composite news visual merging ${keywords || title}`;
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -495,6 +504,16 @@ export default async function handler(req, res) {
     if (action === 'image') {
       let kw = (searchQuery || '').trim();
       let promptForAi = (aiPrompt || '').trim();
+
+      if (mode === 'ai_merge') {
+        const mergedPrompt = await buildAiMergePrompt(title, summary, kw);
+        return res.status(200).json({
+          image: makeAiImageUrl(mergedPrompt),
+          type: 'ai_merge',
+          imageQuery: kw,
+          aiPrompt: mergedPrompt
+        });
+      }
 
       if (!kw || (mode === 'ai' && !promptForAi)) {
         const extractedKw = await extractImageKeywords(title, summary);
