@@ -127,7 +127,7 @@ async function extractFromUrl(rawUrl) {
 
 function isGoodPhotoUrl(u) {
   if (!u || !u.startsWith('http')) return false;
-  if (/\.svg(\?|$)|\.gif(\?|$)|shutterstock|gettyimages|alamy|istockphoto|dreamstime|123rf|depositphotos|vecteezy|freepik|favicon|sprite|placeholder|blank|1x1|googleusercontent\.com\/news/i.test(u)) {
+  if (/\.svg(\?|$)\vert{}\.gif(\?\vert{}$)|shutterstock|gettyimages|alamy|istockphoto|dreamstime|123rf|depositphotos|vecteezy|freepik|favicon|sprite|placeholder|blank|1x1|googleusercontent\.com\/news/i.test(u)) {
     return false;
   }
   return true;
@@ -372,37 +372,45 @@ async function runGeminiJson(prompt, temp = 0.4) {
   throw new Error(lastErr);
 }
 
-// Smart Editorial Card Text: Facts / Quotes (बयान) first, Questions only occasionally
+// ZERO Repetition + More Text on TOP (Modern Direct Style) + Minimal Crisp Text on BOTTOM
 async function callGemini(title, summary, attempt = 1) {
   const angleNote = attempt > 1
-    ? `\nIMPORTANT (Attempt #${attempt}): Write a COMPLETELY FRESH angle, new headline phrasing, and different key detail/quote from the story.`
+    ? `\nIMPORTANT (Attempt #${attempt}): Pick a COMPLETELY FRESH angle, different facts/details, and new wording than before.`
     : '';
 
-  const prompt = `You are the Senior News Analyst & Editor of BharatSnap on X (Twitter).
-Read the FULL news carefully and do a deep, razor-sharp analysis (even if source is in English).${angleNote}
+  const prompt = `You are the Chief Digital Editor of BharatSnap on X (Twitter).
+Read the FULL news carefully.${angleNote}
+
+STRICT EDITORIAL RULES:
+1. ZERO REPETITION: Never repeat the same sentence or fact across hiTop, hiLine1, hiSub, and hiSummary. Each section MUST add a DIFFERENT piece of information!
+2. BAN OLD TV NEWS CLICHÉS: NEVER use boring old-style phrases like "विवादित बयान", "बड़ा बयान", "मचा बवाल", "बड़ी खबर", "बड़ा खुलासा", "धमाकेदार". Write direct, sharp, modern journalism like top X news pages.
+3. MORE TEXT ON TOP, LESS ON BOTTOM:
+   - TOP (hiTop / enTop) carries the main 2-line punchy news/statement/fact (55 to 95 chars).
+   - BOTTOM stays minimal & crisp: hiLine1 is a short 1-line second detail (max 34 chars), hiLine2 MUST be "" (empty), and hiSub is a short 1-line quote, number, or impact (35 to 60 chars) inside the highlight box.
+
 Return ONLY valid JSON with these 12 keys:
 {
-  "hiSummary": "STRICTLY 215 to 248 characters (so Source fits within 280 chars on X). High-density Hindi (Devanagari) deep news analysis: pack (1) Exact breaking fact + key numbers/names, (2) Real reason or angle, (3) Direct impact/why it matters. Zero filler words, NO 'रिपोर्ट के मुताबिक' or 'सूत्रों के अनुसार', NO hashtags, NO clickbait.",
-  "enSummary": "STRICTLY 215 to 248 characters. High-density English deep news analysis: core fact + key numbers + why it matters. Zero fluff, NO hashtags, NO clickbait.",
-  "hiTop": "Bold HINDI (Devanagari ONLY) top-of-image punchy headline (28 to 56 chars, crisp factual hook).",
-  "enTop": "Bold English top-of-image punchy headline (28 to 56 chars).",
-  "hiLine1": "Bold HINDI (Devanagari ONLY) bottom main point line 1 (max 34 chars). NEVER English.",
-  "hiLine2": "Bold HINDI (Devanagari ONLY) bottom main point line 2 (max 34 chars). NEVER English.",
-  "hiSub": "HINDI (Devanagari ONLY) highlight box text (45 to 85 chars). STRICT RULE: DO NOT turn every story into a question! Priority order: (1) If the story has a direct statement/quote (बयान), put that exact crisp quote/statement in quotes with speaker name. (2) Otherwise, put the most important concrete fact, number, rule, or impact. (3) Use a question ONLY rarely when it is a genuine public debate.",
-  "enLine1": "Bold English bottom main point line 1 (max 34 chars).",
-  "enLine2": "Bold English bottom main point line 2 (max 34 chars).",
-  "enSub": "English highlight box text (45 to 85 chars). STRICT RULE: DO NOT default to a question! Put the direct quote/statement if someone said something, or the key concrete fact/number/impact. Only ask a question rarely for real debates.",
-  "imageQuery": "2 to 4 exact English keywords of the main person (politician, founder, cricketer, actor), company, or event named in the news for finding a real news photo.",
-  "aiPrompt": "Short vivid English photojournalism scene description (14 to 22 words) capturing this news without text or logos."
+  "hiSummary": "STRICTLY 215 to 245 chars. Sharp Hindi (Devanagari) X post giving the FULLER context, location/background, and real impact that complements the card (do NOT just copy hiTop word-for-word). NO hashtags, NO 'रिपोर्ट के मुताबिक'.",
+  "enSummary": "STRICTLY 215 to 245 chars. Sharp English X post giving fuller context, background, and impact without repeating enTop. NO hashtags.",
+  "hiTop": "HINDI (Devanagari ONLY), 55 to 95 chars (2-3 crisp lines at TOP of image). Direct, modern, factual headline or exact quote — NO old TV clichés like 'विवादित बयान' or 'बड़ा बयान'!",
+  "enTop": "English, 55 to 95 chars (2-3 crisp lines at TOP of image). Direct, modern headline/quote.",
+  "hiLine1": "HINDI (Devanagari ONLY), max 34 chars. ONE short extra fact or speaker context below photo (MUST NOT repeat hiTop).",
+  "hiLine2": "",
+  "hiSub": "HINDI (Devanagari ONLY), 35 to 60 chars. A crisp direct quote, key number, or impact for the bottom highlight box (MUST NOT repeat hiTop or hiLine1; use a question only rarely).",
+  "enLine1": "English, max 34 chars. ONE short extra fact below photo (no repetition).",
+  "enLine2": "",
+  "enSub": "English, 35 to 60 chars. Crisp quote, number, or impact (no repetition).",
+  "imageQuery": "2 to 4 exact English keywords of the main person, company, or event for finding a real news photo.",
+  "aiPrompt": "Short vivid English photojournalism scene description (14 to 22 words), no text or logos."
 }
 
 News Title: ${title}
 Full News Details: ${summary || title}`;
 
-  const data = await runGeminiJson(prompt, attempt > 1 ? 0.75 : 0.4);
+  const data = await runGeminiJson(prompt, attempt > 1 ? 0.78 : 0.42);
   data.xTop = data.hiTop || data.enTop || '';
   data.xLine1 = data.hiLine1 || data.enLine1 || '';
-  data.xLine2 = data.hiLine2 || data.enLine2 || '';
+  data.xLine2 = data.hiLine2 || '';
   data.xSub = data.hiSub || data.enSub || '';
   return data;
 }
@@ -412,7 +420,7 @@ async function extractImageKeywords(title, summary) {
     const prompt = `Extract exact English search keywords for finding a REAL news photograph of the main person, company, team, or event in this news.
 Return ONLY valid JSON:
 {
-  "imageQuery": "2 to 4 exact English keywords (e.g. 'Yusuf Pathan Mahua Moitra', 'Yogi Adityanath', 'Rohit Sharma cricket'). Short and exact English.",
+  "imageQuery": "2 to 4 exact English keywords (e.g. 'Digvijaya Singh', 'Yogi Adityanath', 'Rohit Sharma cricket'). Short and exact English.",
   "aiPrompt": "12 to 20 words realistic English photojournalism scene depicting this exact news topic, no text."
 }
 
