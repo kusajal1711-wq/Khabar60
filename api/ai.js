@@ -334,7 +334,7 @@ async function getAvailableModels(apiKey) {
   return candidates.slice(0, 6);
 }
 
-async function runGeminiJson(prompt) {
+async function runGeminiJson(prompt, temp = 0.4) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   if (!apiKey) throw new Error('GEMINI_API_KEY missing in Vercel Environment Variables');
 
@@ -348,7 +348,7 @@ async function runGeminiJson(prompt) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.35 }
+        generationConfig: { responseMimeType: 'application/json', temperature: temp }
       })
     });
 
@@ -372,21 +372,26 @@ async function runGeminiJson(prompt) {
   throw new Error(lastErr);
 }
 
-// Deep News Analysis packed strictly inside 280-char X limit + Rich Top/Bottom Image Text
-async function callGemini(title, summary) {
+// Fresh Deep News Analysis on every click (attempt > 1 triggers new angle & higher creativity)
+async function callGemini(title, summary, attempt = 1) {
+  const angleNote = attempt > 1
+    ? `\nIMPORTANT (Attempt #${attempt}): Write a COMPLETELY FRESH angle, new punchy hook, and different wording than before. Highlight a sharp question or deeper takeaway.`
+    : '';
+
   const prompt = `You are the Senior News Analyst & Editor of BharatSnap on X (Twitter).
-Read the FULL news carefully and do a deep, razor-sharp analysis (even if source is in English). Return ONLY valid JSON with these 12 keys:
+Read the FULL news carefully and do a deep, razor-sharp analysis (even if source is in English).${angleNote}
+Return ONLY valid JSON with these 12 keys:
 {
   "hiSummary": "STRICTLY 215 to 248 characters (so Source fits within 280 chars on X). High-density Hindi (Devanagari) deep news analysis: pack (1) Exact breaking fact + key numbers/names, (2) Real reason or angle, (3) Direct impact/why it matters. Zero filler words, NO 'रिपोर्ट के मुताबिक' or 'सूत्रों के अनुसार', NO hashtags, NO clickbait.",
   "enSummary": "STRICTLY 215 to 248 characters. High-density English deep news analysis: core fact + key numbers + why it matters. Zero fluff, NO hashtags, NO clickbait.",
-  "hiTop": "Bold HINDI (Devanagari ONLY) top-of-image hook/context (20 to 36 chars, e.g. 'बड़ी खबर • संसद से सीधा अपडेट').",
-  "enTop": "Bold English top-of-image hook/context (20 to 36 chars).",
-  "hiLine1": "Bold HINDI (Devanagari ONLY) bottom headline line 1 (max 28 chars). NEVER English.",
-  "hiLine2": "Bold HINDI (Devanagari ONLY) bottom headline line 2 (max 28 chars). NEVER English.",
-  "hiSub": "Detailed HINDI (Devanagari ONLY) 2-3 line key analysis/takeaway on image (85 to 135 chars) covering numbers, reason, and impact so the card tells the complete story.",
-  "enLine1": "Bold English bottom headline line 1 (max 28 chars).",
-  "enLine2": "Bold English bottom headline line 2 (max 28 chars).",
-  "enSub": "Detailed English 2-3 line key analysis/takeaway on image (85 to 135 chars).",
+  "hiTop": "Bold HINDI (Devanagari ONLY) top-of-image punchy headline (28 to 56 chars, 1-2 short lines like RVCJ/viral news cards).",
+  "enTop": "Bold English top-of-image punchy headline (28 to 56 chars).",
+  "hiLine1": "Bold HINDI (Devanagari ONLY) bottom main point line 1 (max 34 chars). NEVER English.",
+  "hiLine2": "Bold HINDI (Devanagari ONLY) bottom main point line 2 (max 34 chars). NEVER English.",
+  "hiSub": "Sharp HINDI (Devanagari ONLY) punchline or key question inside the highlight box (45 to 85 chars).",
+  "enLine1": "Bold English bottom main point line 1 (max 34 chars).",
+  "enLine2": "Bold English bottom main point line 2 (max 34 chars).",
+  "enSub": "Sharp English punchline or key question inside the highlight box (45 to 85 chars).",
   "imageQuery": "2 to 4 exact English keywords of the main person (politician, founder, cricketer, actor), company, or event named in the news for finding a real news photo.",
   "aiPrompt": "Short vivid English photojournalism scene description (14 to 22 words) capturing this news without text or logos."
 }
@@ -394,7 +399,7 @@ Read the FULL news carefully and do a deep, razor-sharp analysis (even if source
 News Title: ${title}
 Full News Details: ${summary || title}`;
 
-  const data = await runGeminiJson(prompt);
+  const data = await runGeminiJson(prompt, attempt > 1 ? 0.78 : 0.42);
   data.xTop = data.hiTop || data.enTop || '';
   data.xLine1 = data.hiLine1 || data.enLine1 || '';
   data.xLine2 = data.hiLine2 || data.enLine2 || '';
@@ -414,7 +419,7 @@ Return ONLY valid JSON:
 News Title: ${title}
 News Details: ${summary || title}`;
 
-    const data = await runGeminiJson(prompt);
+    const data = await runGeminiJson(prompt, 0.3);
     return {
       imageQuery: (data.imageQuery || '').trim(),
       aiPrompt: (data.aiPrompt || '').trim()
@@ -435,7 +440,7 @@ Return ONLY valid JSON:
 Keywords: ${keywords}
 News Title: ${title}
 News Details: ${summary || title}`;
-    const data = await runGeminiJson(prompt);
+    const data = await runGeminiJson(prompt, 0.5);
     return (data.mergePrompt || '').trim();
   } catch {
     return `dramatic seamless composite news visual merging ${keywords || title}`;
@@ -476,7 +481,8 @@ export default async function handler(req, res) {
     url = '',
     mode = 'auto',
     searchQuery = '',
-    aiPrompt = ''
+    aiPrompt = '',
+    attempt = 1
   } = req.body || {};
 
   try {
@@ -486,7 +492,7 @@ export default async function handler(req, res) {
       if (!extracted.text && !extracted.title) {
         return res.status(400).json({ error: 'Is link se news read nahi ho paayi (site ne block kiya hai).' });
       }
-      const ai = await callGemini(extracted.title || extracted.text.slice(0, 120), extracted.text);
+      const ai = await callGemini(extracted.title || extracted.text.slice(0, 120), extracted.text, attempt);
 
       const kw = ai.imageQuery || extracted.title || '';
       const photos = await searchVerifiedRealPhotos(kw);
@@ -511,7 +517,7 @@ export default async function handler(req, res) {
           fullDetails = ext.text;
         }
       }
-      const ai = await callGemini(title, fullDetails);
+      const ai = await callGemini(title, fullDetails, attempt);
       return res.status(200).json(ai);
     }
 
