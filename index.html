@@ -92,7 +92,6 @@
     .ai-box strong { color: var(--yellow); display: block; margin-bottom: 4px; font-size: 12px; text-transform: uppercase; }
     .card-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 
-    /* Sticky Top Image + Scrollable Controls */
     .modal-bg {
       position: fixed; inset: 0; background: rgba(0,0,0,0.88); z-index: 100;
       display: none; align-items: center; justify-content: center; padding: 8px;
@@ -243,7 +242,6 @@
 
 <div class="modal-bg" id="studioModal">
   <div class="modal">
-    <!-- STICKY TOP: Image hamesha upar dikhti rahegi -->
     <div class="studio-sticky-top">
       <div class="modal-head">
         <h2 id="studioTitle">BharatSnap Studio</h2>
@@ -257,7 +255,6 @@
       </div>
     </div>
 
-    <!-- SCROLLABLE EDIT CONTROLS -->
     <div class="studio-scroll-body">
       <div class="manual-panel" id="manualBox">
         <div class="field">
@@ -267,7 +264,6 @@
         <button class="btn btn-yellow" id="manualGenBtn" type="button" onclick="generateFromLink()" style="width:100%;justify-content:center;padding:9px;">✨ Fetch Link & Make Analysis Card</button>
       </div>
 
-      <!-- Video Mode Controls -->
       <div class="video-bar" id="videoBar">
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
           <button class="btn btn-xs btn-yellow" type="button" id="vidPlayBtn" onclick="toggleVideoPlay()">⏸ Pause</button>
@@ -277,7 +273,6 @@
         <button class="btn btn-xs" type="button" onclick="clearStudioVideo()">✕ Remove</button>
       </div>
 
-      <!-- Active Multi-Photo & Merge Bar -->
       <div class="active-bar" id="activeBar">
         <div class="active-thumbs" id="activeThumbs"></div>
         <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
@@ -286,18 +281,16 @@
         </div>
       </div>
 
-      <!-- Real Photo Thumbnails Strip -->
       <div class="photo-strip" id="photoStrip"></div>
 
-      <!-- Card Theme + Unlimited Deep AI Re-Analyze -->
       <div class="control-box">
         <div class="field">
           <label>
-            <span>Card Style (RVCJ Clean / Dark)</span>
+            <span>Card Style</span>
             <button class="btn btn-xs btn-yellow" type="button" id="studioReAiBtn" onclick="reAnalyzeInStudio()">🔄 New Deep AI Post</button>
           </label>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn btn-xs btn-yellow" type="button" id="themeLightBtn" onclick="setCardTheme('light')">⬜ Light (RVCJ Style)</button>
+            <button class="btn btn-xs btn-yellow" type="button" id="themeLightBtn" onclick="setCardTheme('light')">⬜ Light Card</button>
             <button class="btn btn-xs" type="button" id="themeDarkBtn" onclick="setCardTheme('dark')">⬛ Dark Card</button>
             <button class="btn btn-xs btn-outline-yellow" type="button" onclick="applyAutoColorsFromImage()">🎨 Auto Color</button>
             <button class="btn btn-xs" type="button" onclick="resetHeadlineStyle()">↺ Default</button>
@@ -305,60 +298,59 @@
         </div>
       </div>
 
-      <!-- TOP & BOTTOM Card Text (Khali chhodne par kala dabba gayab ho jayega) -->
+      <!-- TOP (Zyada Text) & BOTTOM (Kam & Crisp Text) -->
       <div class="control-box">
         <div class="field">
           <label>
-            <span>Top Text (Upar) — Size: <span id="topSizeVal" style="color:#FFD600;">44px</span></span>
+            <span>Top Main Headline (Upar Zyada Text) — Size: <span id="topSizeVal" style="color:#FFD600;">48px</span></span>
             <button class="btn btn-xs" type="button" onclick="document.getElementById('xTopText').value=''; renderCanvas();">✕ Clear</button>
           </label>
           <div class="input-color-row" style="margin-bottom:6px;">
-            <input type="text" id="xTopText" placeholder="Khali chhodenge toh upar ka box hat jayega..." oninput="renderCanvas()" />
+            <textarea id="xTopText" rows="2" placeholder="Upar 2-3 line ka main text / bayan..." oninput="renderCanvas()"></textarea>
             <input type="color" id="colorTop" class="color-pick" value="#111111" oninput="saveHeadlineStyle(); renderCanvas()" />
           </div>
-          <input type="range" id="topSizeSlider" min="24" max="66" step="2" value="44" oninput="saveHeadlineStyle(); renderCanvas()" />
+          <input type="range" id="topSizeSlider" min="26" max="68" step="2" value="48" oninput="saveHeadlineStyle(); renderCanvas()" />
         </div>
 
         <div class="field">
-          <label><span>Bottom Headline Size: <span id="fontSizeVal" style="color:#FFD600;">46px</span></span></label>
-          <input type="range" id="fontSizeSlider" min="26" max="72" step="2" value="46" oninput="saveHeadlineStyle(); renderCanvas()" />
+          <label><span>Bottom Text Size (Kam Text): <span id="fontSizeVal" style="color:#FFD600;">36px</span></span></label>
+          <input type="range" id="fontSizeSlider" min="24" max="64" step="2" value="36" oninput="saveHeadlineStyle(); renderCanvas()" />
         </div>
 
         <div class="field">
           <label>
-            <span>Bottom Line 1 + Color</span>
+            <span>Bottom Short Line + Color</span>
             <button class="btn btn-xs" type="button" onclick="document.getElementById('xLine1').value=''; renderCanvas();">✕ Clear</button>
           </label>
           <div class="input-color-row">
-            <input type="text" id="xLine1" placeholder="Niche headline line 1..." oninput="renderCanvas()" />
-            <input type="color" id="color1" class="color-pick" value="#111111" oninput="saveHeadlineStyle(); renderCanvas()" />
+            <input type="text" id="xLine1" placeholder="Niche ek chhoti extra line..." oninput="renderCanvas()" />
+            <input type="color" id="color1" class="color-pick" value="#B91C1C" oninput="saveHeadlineStyle(); renderCanvas()" />
           </div>
         </div>
 
         <div class="field">
           <label>
-            <span>Bottom Line 2 + Color</span>
+            <span>Bottom Optional Line 2 + Color</span>
             <button class="btn btn-xs" type="button" onclick="document.getElementById('xLine2').value=''; renderCanvas();">✕ Clear</button>
           </label>
           <div class="input-color-row">
-            <input type="text" id="xLine2" placeholder="Niche headline line 2..." oninput="renderCanvas()" />
-            <input type="color" id="color2" class="color-pick" value="#B91C1C" oninput="saveHeadlineStyle(); renderCanvas()" />
+            <input type="text" id="xLine2" placeholder="Optional (khali chhod sakte hain)..." oninput="renderCanvas()" />
+            <input type="color" id="color2" class="color-pick" value="#111111" oninput="saveHeadlineStyle(); renderCanvas()" />
           </div>
         </div>
 
         <div class="field">
           <label>
-            <span>Highlight Box Text (Kala Dabba — khali hone par gayab)</span>
+            <span>Highlight Box (Kala Dabba — khali hone par gayab)</span>
             <button class="btn btn-xs" type="button" onclick="document.getElementById('xSubText').value=''; renderCanvas();">✕ Clear Box</button>
           </label>
           <div class="input-color-row">
-            <textarea id="xSubText" rows="2" placeholder="Khali chhodenge toh kala dabba poori tarah hat jayega..." oninput="renderCanvas()"></textarea>
+            <textarea id="xSubText" rows="2" placeholder="Bayan ya main point (khali karne par kala dabba hat jayega)..." oninput="renderCanvas()"></textarea>
             <input type="color" id="colorSub" class="color-pick" value="#FFFFFF" oninput="saveHeadlineStyle(); renderCanvas()" />
           </div>
         </div>
       </div>
 
-      <!-- Photo / Multi-Photo / Video Upload & Search -->
       <div class="control-box">
         <div class="field">
           <label>
@@ -393,11 +385,10 @@
         </div>
       </div>
 
-      <!-- Photo Height (Never Shrinks) + Flexible Card Size -->
       <div class="control-box">
         <div class="field">
           <label>
-            <span>Photo Area Height: <span id="photoHVal" style="color:#FFD600;">740px</span> (Text se photo chhoti nahi hogi)</span>
+            <span>Photo Area Height: <span id="photoHVal" style="color:#FFD600;">740px</span></span>
             <span style="display:flex;gap:4px;">
               <button class="btn btn-xs btn-yellow" type="button" id="btn34" onclick="setSizeMode('3:4')">3:4 (X)</button>
               <button class="btn btn-xs" type="button" id="btnFree" onclick="setSizeMode('free')">Auto</button>
@@ -408,7 +399,7 @@
         </div>
         <div class="field">
           <label>
-            <span>Image Zoom: <span id="zoomVal" style="color:#FFD600;">1.00x</span> (Photo par drag bhi kar sakte hain)</span>
+            <span>Image Zoom: <span id="zoomVal" style="color:#FFD600;">1.00x</span></span>
             <button class="btn btn-xs" type="button" onclick="resetImageTransform()">↺ Reset</button>
           </label>
           <input type="range" id="zoomSlider" min="0.5" max="2.2" step="0.02" value="1.00" oninput="renderCanvas()" />
@@ -425,7 +416,6 @@
         </div>
       </div>
 
-      <!-- Logo Badge -->
       <div class="field field-row">
         <div>
           <label>Logo Part 1 (White)</label>
@@ -437,7 +427,6 @@
         </div>
       </div>
 
-      <!-- X Post Text (Strict 280-Char Limit) -->
       <div class="field">
         <label>
           <span>X Post Text (<span id="charCount" style="color:#FFD600;">0/280</span>)</span>
@@ -486,7 +475,7 @@
   let mergeLayout = 'split';
   let studioStatus = '';
   let sizeMode = '3:4';
-  let cardTheme = 'light'; // 'light' (RVCJ clean style) or 'dark'
+  let cardTheme = 'light';
 
   let studioVideoEl = null;
   let studioVideoUrl = '';
@@ -522,12 +511,12 @@
     document.getElementById('themeDarkBtn').classList.toggle('btn-yellow', theme === 'dark');
     if (theme === 'light') {
       document.getElementById('colorTop').value = '#111111';
-      document.getElementById('color1').value = '#111111';
-      document.getElementById('color2').value = '#B91C1C';
+      document.getElementById('color1').value = '#B91C1C';
+      document.getElementById('color2').value = '#111111';
       document.getElementById('colorSub').value = '#FFFFFF';
     } else {
-      document.getElementById('colorTop').value = '#38BDF8';
-      document.getElementById('color1').value = '#FFD600';
+      document.getElementById('colorTop').value = '#FFD600';
+      document.getElementById('color1').value = '#38BDF8';
       document.getElementById('color2').value = '#FFFFFF';
       document.getElementById('colorSub').value = '#000000';
     }
@@ -535,12 +524,11 @@
   }
 
   function resetHeadlineStyle() {
-    document.getElementById('topSizeSlider').value = 44;
-    document.getElementById('fontSizeSlider').value = 46;
+    document.getElementById('topSizeSlider').value = 48;
+    document.getElementById('fontSizeSlider').value = 36;
     setCardTheme(cardTheme);
   }
 
-  // Image ke dominant colors ke hisaab se best contrast colors auto-set karna
   function applyAutoColorsFromImage() {
     if (!studioImages.length && !studioVideoEl) return;
     try {
@@ -561,34 +549,29 @@
       if (cardTheme === 'light') {
         if (r > g + 20 && r > b + 20) {
           document.getElementById('colorTop').value = '#0F172A';
-          document.getElementById('color1').value = '#111111';
-          document.getElementById('color2').value = '#0369A1';
+          document.getElementById('color1').value = '#0369A1';
+          document.getElementById('color2').value = '#111111';
           document.getElementById('colorSub').value = '#FFD600';
         } else if (b > r + 15) {
           document.getElementById('colorTop').value = '#1E1B4B';
-          document.getElementById('color1').value = '#111111';
-          document.getElementById('color2').value = '#B91C1C';
+          document.getElementById('color1').value = '#B91C1C';
+          document.getElementById('color2').value = '#111111';
           document.getElementById('colorSub').value = '#FFFFFF';
         } else {
           document.getElementById('colorTop').value = '#111111';
-          document.getElementById('color1').value = '#111111';
-          document.getElementById('color2').value = '#1D4ED8';
+          document.getElementById('color1').value = '#1D4ED8';
+          document.getElementById('color2').value = '#111111';
           document.getElementById('colorSub').value = '#FFFFFF';
         }
       } else {
         if (r > g + 20 && r > b + 20) {
-          document.getElementById('colorTop').value = '#38BDF8';
-          document.getElementById('color1').value = '#FFD600';
-          document.getElementById('color2').value = '#FFFFFF';
-          document.getElementById('colorSub').value = '#000000';
-        } else if (b > r + 15) {
-          document.getElementById('colorTop').value = '#FBBF24';
-          document.getElementById('color1').value = '#FDE047';
+          document.getElementById('colorTop').value = '#FFD600';
+          document.getElementById('color1').value = '#38BDF8';
           document.getElementById('color2').value = '#FFFFFF';
           document.getElementById('colorSub').value = '#000000';
         } else {
-          document.getElementById('colorTop').value = '#38BDF8';
-          document.getElementById('color1').value = '#FFD600';
+          document.getElementById('colorTop').value = '#FDE047';
+          document.getElementById('color1').value = '#38BDF8';
           document.getElementById('color2').value = '#FFFFFF';
           document.getElementById('colorSub').value = '#000000';
         }
@@ -801,7 +784,6 @@
     }).join('');
   }
 
-  // Jitni baar click karenge, utni baar fresh Deep AI Analysis aur naya post banega
   async function genBrief(id, btn) {
     const item = allItems.find(i => i.id === id);
     if (!item) return;
@@ -831,7 +813,6 @@
     }
   }
 
-  // Studio ke andar se bhi unlimited baar New Deep AI Post generate karein
   async function reAnalyzeInStudio() {
     if (!activeStudioItem) return;
     const btn = document.getElementById('studioReAiBtn');
@@ -843,7 +824,7 @@
     try {
       const payload = activeStudioItem.link
         ? { action: 'summarize', title: activeStudioItem.title, summary: activeStudioItem.summary, link: activeStudioItem.link, attempt: aiAttempts[id] }
-        : { action: 'summarize', title: activeStudioItem.title || document.getElementById('xLine1').value, summary: document.getElementById('xTweetText').value, attempt: aiAttempts[id] };
+        : { action: 'summarize', title: activeStudioItem.title || document.getElementById('xTopText').value, summary: document.getElementById('xTweetText').value, attempt: aiAttempts[id] };
 
       const res = await fetch('/api/ai', {
         method: 'POST',
@@ -858,7 +839,7 @@
 
       document.getElementById('xTopText').value = data.hiTop || data.xTop || '';
       document.getElementById('xLine1').value = data.hiLine1 || data.xLine1 || '';
-      document.getElementById('xLine2').value = data.hiLine2 || data.xLine2 || '';
+      document.getElementById('xLine2').value = data.hiLine2 || '';
       document.getElementById('xSubText').value = data.hiSub || data.xSub || '';
       document.getElementById('xTweetText').value = formatTweet(data.hiSummary || data.enSummary, activeStudioItem.source || '');
       document.getElementById('studioLangSwitch').style.display = 'inline-flex';
@@ -990,7 +971,7 @@
 
   async function searchRealPhotos() {
     const manualKw = document.getElementById('photoKeywords').value.trim();
-    const topic = activeStudioItem?.title || document.getElementById('xLine1').value.trim();
+    const topic = activeStudioItem?.title || document.getElementById('xTopText').value.trim();
     const summary = activeStudioItem?.summary || document.getElementById('xTweetText').value.trim();
 
     if (!manualKw && !topic) {
@@ -1034,7 +1015,7 @@
 
   function openGoogleImagesTab() {
     const kw = document.getElementById('photoKeywords').value.trim()
-      || document.getElementById('xLine1').value.trim()
+      || document.getElementById('xTopText').value.trim()
       || activeStudioItem?.title
       || 'India latest news';
     window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(kw)}`, '_blank', 'noopener');
@@ -1042,7 +1023,7 @@
 
   async function aiMergePhoto() {
     const manualKw = document.getElementById('photoKeywords').value.trim();
-    const topic = activeStudioItem?.title || document.getElementById('xLine1').value.trim();
+    const topic = activeStudioItem?.title || document.getElementById('xTopText').value.trim();
     const summary = activeStudioItem?.summary || document.getElementById('xTweetText').value.trim();
 
     if (!manualKw && !topic) {
@@ -1081,7 +1062,7 @@
 
   async function regenStudioPhoto() {
     const manualKw = document.getElementById('photoKeywords').value.trim();
-    const topic = activeStudioItem?.title || document.getElementById('xLine1').value.trim();
+    const topic = activeStudioItem?.title || document.getElementById('xTopText').value.trim();
     const summary = activeStudioItem?.summary || document.getElementById('xTweetText').value.trim();
 
     if (!manualKw && !topic) {
@@ -1360,7 +1341,7 @@
       activeStudioAi = data;
       activeStudioItem = {
         id: 'link_' + Date.now(),
-        title: data.extractedTitle || data.hiLine1 || 'Breaking News',
+        title: data.extractedTitle || data.hiTop || 'Breaking News',
         summary: data.enSummary || data.hiSummary || '',
         link: url,
         source: data.source || ''
@@ -1368,7 +1349,7 @@
 
       document.getElementById('xTopText').value = data.hiTop || data.xTop || '';
       document.getElementById('xLine1').value = data.hiLine1 || data.xLine1 || '';
-      document.getElementById('xLine2').value = data.hiLine2 || data.xLine2 || '';
+      document.getElementById('xLine2').value = data.hiLine2 || '';
       document.getElementById('xSubText').value = data.hiSub || data.xSub || '';
       document.getElementById('photoKeywords').value = data.imageQuery || '';
       document.getElementById('xTweetText').value = formatTweet(data.hiSummary || data.enSummary, data.source);
@@ -1409,11 +1390,10 @@
     setSizeMode('3:4');
     renderPhotoStrip([]);
 
-    const words = item.title.split(' ');
-    const mid = Math.ceil(words.length / 2);
-    document.getElementById('xTopText').value = ai?.hiTop || ai?.xTop || item.title.slice(0, 56);
-    document.getElementById('xLine1').value = ai?.hiLine1 || ai?.xLine1 || words.slice(0, mid).join(' ').slice(0, 34);
-    document.getElementById('xLine2').value = ai?.hiLine2 || ai?.xLine2 || words.slice(mid).join(' ').slice(0, 34);
+    // Upar zyada text (main headline), niche kam
+    document.getElementById('xTopText').value = ai?.hiTop || ai?.xTop || item.title.slice(0, 95);
+    document.getElementById('xLine1').value = ai?.hiLine1 || ai?.xLine1 || '';
+    document.getElementById('xLine2').value = ai?.hiLine2 || '';
     document.getElementById('xSubText').value = ai?.hiSub || ai?.xSub || '';
     resetImageTransform();
 
@@ -1458,7 +1438,7 @@
     ctx.restore();
   }
 
-  function getWrappedLines(ctx, text, maxWidth, maxLines = 3) {
+  function getWrappedLines(ctx, text, maxWidth, maxLines = 4) {
     if (!text) return [];
     const words = text.trim().split(/\s+/);
     const lines = [];
@@ -1477,8 +1457,6 @@
     return lines.slice(0, maxLines);
   }
 
-  // RVCJ-Style Clean Editorial Card Renderer:
-  // Text badhane se photo chhoti nahi hoti, aur text hatane par uska kala dabba poori tarah gayab ho jata hai!
   function renderCanvas() {
     const canvas = document.getElementById('xCanvas');
     const ctx = canvas.getContext('2d');
@@ -1489,52 +1467,50 @@
     const l2 = document.getElementById('xLine2').value.trim();
     const subText = document.getElementById('xSubText').value.trim();
 
-    const topSize = parseInt(document.getElementById('topSizeSlider').value, 10) || 44;
-    const fontSize = parseInt(document.getElementById('fontSizeSlider').value, 10) || 46;
-    const subSize = Math.max(26, Math.round(fontSize * 0.72));
+    const topSize = parseInt(document.getElementById('topSizeSlider').value, 10) || 48;
+    const fontSize = parseInt(document.getElementById('fontSizeSlider').value, 10) || 36;
+    const subSize = Math.max(24, Math.round(fontSize * 0.85));
     const zoom = parseFloat(document.getElementById('zoomSlider').value) || 1;
     const posX = parseInt(document.getElementById('posXSlider').value, 10) || 0;
     const posY = parseInt(document.getElementById('posYSlider').value, 10) || 0;
 
     const colorTop = document.getElementById('colorTop').value || '#111111';
-    const color1 = document.getElementById('color1').value || '#111111';
-    const color2 = document.getElementById('color2').value || '#B91C1C';
+    const color1 = document.getElementById('color1').value || '#B91C1C';
+    const color2 = document.getElementById('color2').value || '#111111';
     const colorSub = document.getElementById('colorSub').value || '#FFFFFF';
 
     const b1 = document.getElementById('badge1').value.trim();
     const b2 = document.getElementById('badge2').value.trim();
     const hasBadge = !!(b1 || b2);
 
-    // Measure Top Band Height (0 if no top text & no badge)
+    // TOP Band (Zyada Text — 4 lines tak support)
     ctx.font = `900 ${topSize}px sans-serif`;
-    const topLines = getWrappedLines(ctx, topText, W - 80, 3);
+    const topLines = getWrappedLines(ctx, topText, W - 76, 4);
     const topLineH = Math.round(topSize * 1.24);
     let topBandH = 0;
     if (topLines.length) {
-      topBandH = (hasBadge ? 92 : 28) + topLines.length * topLineH + 24;
+      topBandH = (hasBadge ? 92 : 28) + topLines.length * topLineH + 26;
     }
 
-    // Measure Bottom Band Height (0 if all bottom texts are empty — NO empty black box!)
+    // BOTTOM Band (Kam & Crisp Text — khali hone par poori tarah gayab)
     ctx.font = `900 ${fontSize}px sans-serif`;
     const l1Lines = getWrappedLines(ctx, l1, W - 80, 2);
     const l2Lines = getWrappedLines(ctx, l2, W - 80, 2);
     const mainLineH = Math.round(fontSize * 1.24);
 
     ctx.font = `900 ${subSize}px sans-serif`;
-    const subLines = getWrappedLines(ctx, subText, W - 130, 3);
+    const subLines = getWrappedLines(ctx, subText, W - 130, 2);
     const subLineH = Math.round(subSize * 1.28);
-    const subBoxH = subLines.length ? subLines.length * subLineH + 34 : 0;
+    const subBoxH = subLines.length ? subLines.length * subLineH + 30 : 0;
 
     const hasBottomText = l1Lines.length || l2Lines.length || subLines.length;
     let bottomBandH = 0;
     if (hasBottomText) {
-      bottomBandH = 26 + (l1Lines.length + l2Lines.length) * mainLineH + (subBoxH ? subBoxH + 22 : 0) + 26;
+      bottomBandH = 22 + (l1Lines.length + l2Lines.length) * mainLineH + (subBoxH ? subBoxH + 18 : 0) + 24;
     }
 
-    // Photo Area Height stays generous & NEVER shrinks when you increase text size!
     let photoH = parseInt(document.getElementById('photoHSlider').value, 10) || 740;
     if (sizeMode === '3:4') {
-      // Ensure photo stays at least 700px tall even if text grows
       photoH = Math.max(700, 1440 - topBandH - bottomBandH);
     } else if (sizeMode === '1:1') {
       photoH = Math.max(580, 1080 - topBandH - bottomBandH);
@@ -1556,12 +1532,11 @@
     document.getElementById('topSizeVal').textContent = topSize + 'px';
     document.getElementById('fontSizeVal').textContent = fontSize + 'px';
 
-    // Background Fill (Light RVCJ White OR Dark)
     const bgHex = cardTheme === 'light' ? '#FFFFFF' : '#0b0b0c';
     ctx.fillStyle = bgHex;
     ctx.fillRect(0, 0, W, H);
 
-    // 1. DRAW MIDDLE PHOTO AREA (y = topBandH, height = photoH)
+    // 1. MIDDLE PHOTO AREA
     const photoY = topBandH;
     ctx.save();
     ctx.beginPath();
@@ -1642,7 +1617,7 @@
     }
     ctx.restore();
 
-    // 2. DRAW BADGE (Top Center if Top Band exists like RVCJ, else Top Right on photo)
+    // 2. BADGE
     if (hasBadge) {
       ctx.font = '900 26px sans-serif';
       const padX = 14;
@@ -1674,7 +1649,7 @@
       ctx.fillStyle = '#138808'; ctx.fillRect(startX + segW * 2, barY, badgeW - segW * 2, 5);
     }
 
-    // 3. DRAW TOP TEXT (Only if topText is non-empty)
+    // 3. TOP TEXT
     if (topLines.length) {
       ctx.textAlign = 'center';
       ctx.font = `900 ${topSize}px sans-serif`;
@@ -1686,9 +1661,9 @@
       });
     }
 
-    // 4. DRAW BOTTOM TEXT + OPTIONAL HIGHLIGHT BOX (Only if non-empty — zero empty black box!)
+    // 4. BOTTOM TEXT + OPTIONAL HIGHLIGHT BOX
     if (hasBottomText) {
-      let by = topBandH + photoH + 26 + fontSize - 4;
+      let by = topBandH + photoH + 22 + fontSize - 4;
       ctx.textAlign = 'center';
       ctx.font = `900 ${fontSize}px sans-serif`;
 
@@ -1707,9 +1682,8 @@
         });
       }
 
-      // Highlight Box (RVCJ-style black/yellow dabba) — ONLY drawn when subText has text!
       if (subLines.length) {
-        const boxTop = by - fontSize + 18;
+        const boxTop = (l1Lines.length || l2Lines.length) ? (by - fontSize + 14) : (topBandH + photoH + 20);
         const boxX = 48;
         const boxW = W - 96;
         ctx.fillStyle = cardTheme === 'light' ? '#0b0b0c' : '#FFD600';
@@ -1717,7 +1691,7 @@
 
         ctx.font = `900 ${subSize}px sans-serif`;
         ctx.fillStyle = colorSub;
-        let sy = boxTop + 20 + subSize - 4;
+        let sy = boxTop + 18 + subSize - 4;
         subLines.forEach(line => {
           ctx.fillText(line, W / 2, sy, boxW - 44);
           sy += subLineH;
