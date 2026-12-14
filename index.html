@@ -87,24 +87,53 @@
     .ai-box {
       background: #101014; border: 1px solid #2d2d35; border-left: 3px solid var(--yellow);
       border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13.5px; line-height: 1.55;
+      white-space: pre-line;
     }
     .ai-box strong { color: var(--yellow); display: block; margin-bottom: 4px; font-size: 12px; text-transform: uppercase; }
     .card-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 
+    /* Studio Modal: Sticky Top Image + Scrollable Bottom Controls */
     .modal-bg {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100;
-      display: none; align-items: center; justify-content: center; padding: 14px; overflow-y: auto;
+      position: fixed; inset: 0; background: rgba(0,0,0,0.88); z-index: 100;
+      display: none; align-items: center; justify-content: center; padding: 8px;
     }
     .modal-bg.open { display: flex; }
     .modal {
       background: var(--card); border: 1px solid var(--border); border-radius: 16px;
-      width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; padding: 16px;
+      width: 100%; max-width: 520px; height: 95vh; max-height: 95vh;
+      display: flex; flex-direction: column; overflow: hidden;
     }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .modal-head h2 { font-size: 17px; color: var(--yellow); }
+    .studio-sticky-top {
+      flex-shrink: 0;
+      background: #121216;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px 8px;
+      z-index: 10;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; }
+    .modal-head h2 { font-size: 15.5px; color: var(--yellow); }
+    .canvas-wrap {
+      display: flex; justify-content: center; align-items: center;
+      background: #08080a; border-radius: 10px; border: 1px solid var(--border); overflow: hidden;
+    }
+    canvas {
+      width: auto; max-width: 100%; height: auto; max-height: 35vh;
+      object-fit: contain; display: block; touch-action: none; cursor: grab; background: #0b0b0c;
+      transition: max-height 0.2s ease;
+    }
+    canvas.expanded { max-height: 62vh; }
+    canvas:active { cursor: grabbing; }
+
+    .studio-scroll-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 20px;
+      -webkit-overflow-scrolling: touch;
+    }
+
     .manual-panel {
       background: #101014; border: 1px solid #353540; border-left: 3px solid var(--yellow);
-      border-radius: 10px; padding: 12px; margin-bottom: 12px; display: none;
+      border-radius: 10px; padding: 10px; margin-bottom: 10px; display: none;
     }
     .manual-panel.show { display: block; }
     .control-box {
@@ -112,14 +141,6 @@
       padding: 10px; margin-bottom: 10px;
     }
 
-    canvas {
-      width: 100%; height: auto; max-height: 520px; object-fit: contain;
-      border-radius: 10px; border: 1px solid var(--border);
-      display: block; margin: 0 auto 10px; touch-action: none; cursor: grab; background: #0b0b0c;
-    }
-    canvas:active { cursor: grabbing; }
-
-    /* Active Multi-Photo & Merge Bar */
     .active-bar {
       display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
       background: #101014; border: 1px solid #2e2e36; border-radius: 10px; padding: 8px 10px; margin-bottom: 10px;
@@ -127,7 +148,7 @@
     .active-bar.show { display: flex; }
     .active-thumbs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .mini-slot {
-      position: relative; width: 46px; height: 46px; border-radius: 6px; overflow: hidden;
+      position: relative; width: 44px; height: 44px; border-radius: 6px; overflow: hidden;
       border: 1.5px solid var(--yellow); background: #000;
     }
     .mini-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -137,20 +158,19 @@
       cursor: pointer; line-height: 1;
     }
 
-    /* Video Controls Bar */
     .video-bar {
       display: none; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
       background: #161016; border: 1px solid #4c1d95; border-left: 3px solid var(--yellow);
-      border-radius: 10px; padding: 9px 10px; margin-bottom: 10px;
+      border-radius: 10px; padding: 8px 10px; margin-bottom: 10px;
     }
     .video-bar.show { display: flex; }
 
     .photo-strip {
-      display: none; gap: 8px; overflow-x: auto; padding: 6px 2px 10px; margin-bottom: 6px;
+      display: none; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; margin-bottom: 6px;
     }
     .photo-strip.show { display: flex; }
     .thumb-card {
-      position: relative; flex: 0 0 auto; width: 78px; height: 78px; border-radius: 8px;
+      position: relative; flex: 0 0 auto; width: 74px; height: 74px; border-radius: 8px;
       overflow: hidden; border: 2px solid var(--border); cursor: pointer; background: #0b0b0c;
     }
     .thumb-card.active { border-color: var(--yellow); }
@@ -168,7 +188,7 @@
       padding: 8px 10px; border-radius: 8px; font-size: 13px;
     }
     .input-color-row { display: flex; gap: 6px; align-items: center; }
-    .input-color-row input[type="text"] { flex: 1; }
+    .input-color-row input[type="text"], .input-color-row textarea { flex: 1; }
     .color-pick {
       width: 38px; height: 36px; border: 1px solid var(--border); border-radius: 8px;
       background: #0e0e11; cursor: pointer; padding: 2px; flex-shrink: 0;
@@ -178,9 +198,7 @@
     .field input[type="range"] { width: 100%; accent-color: var(--yellow); }
     .studio-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .empty { text-align: center; padding: 40px 20px; color: var(--muted); }
-    .file-label {
-      display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
-    }
+    .file-label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
     .file-label input { display: none; }
   </style>
 </head>
@@ -189,7 +207,7 @@
 <header>
   <div class="brand-wrap">
     <div class="brand">Bharat<span>Snap</span></div>
-    <div class="live-clock" title="Live IST Clock">
+    <div class="live-clock" title="Live Digital Clock">
       <span class="live-dot"></span>
       <span id="liveClock">--:--:--</span>
     </div>
@@ -225,174 +243,205 @@
 
 <div class="modal-bg" id="studioModal">
   <div class="modal">
-    <div class="modal-head">
-      <h2 id="studioTitle">BharatSnap Studio</h2>
-      <button class="btn" onclick="closeStudio()">✕ Close</button>
-    </div>
-
-    <div class="manual-panel" id="manualBox">
-      <div class="field">
-        <label>Paste X / YouTube / News Website Link</label>
-        <input type="url" id="manualUrlInput" placeholder="https://x.com/... ya YouTube / News link paste karein" />
-      </div>
-      <button class="btn btn-yellow" id="manualGenBtn" type="button" onclick="generateFromLink()" style="width:100%;justify-content:center;padding:9px;">✨ Fetch Link & Make BharatSnap Card</button>
-    </div>
-
-    <canvas id="xCanvas" width="1080" height="1080"></canvas>
-
-    <!-- Video Mode Controls (Video upload hone par dikhega) -->
-    <div class="video-bar" id="videoBar">
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <button class="btn btn-xs btn-yellow" type="button" id="vidPlayBtn" onclick="toggleVideoPlay()">⏸ Pause</button>
-        <button class="btn btn-xs btn-red" type="button" id="vidRecBtn" onclick="toggleVideoRecord()">🔴 Record Video</button>
-        <button class="btn btn-xs" type="button" onclick="grabVideoFrame()">📸 Save Frame</button>
-      </div>
-      <button class="btn btn-xs" type="button" onclick="clearStudioVideo()">✕ Remove Video</button>
-    </div>
-
-    <!-- Active Multi-Photo & Merge Bar -->
-    <div class="active-bar" id="activeBar">
-      <div class="active-thumbs" id="activeThumbs"></div>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
-        <button class="btn btn-xs" type="button" id="layoutSplitBtn" onclick="setMergeLayout('split')">Split</button>
-        <button class="btn btn-xs btn-outline-yellow" type="button" id="layoutBlendBtn" onclick="setMergeLayout('blend')">✨ Soft Merge</button>
-      </div>
-    </div>
-
-    <!-- Real Photo Thumbnails Strip -->
-    <div class="photo-strip" id="photoStrip"></div>
-
-    <!-- Photo / Multi-Photo / Video Upload & Search -->
-    <div class="control-box">
-      <div class="field">
-        <label>
-          <span>Photo Search Keywords</span>
-          <button class="btn btn-xs" type="button" id="multiAddToggle" onclick="toggleMultiAdd()">+ Add Mode: OFF</button>
-        </label>
-        <input type="text" id="photoKeywords" placeholder="Jaise: Narendra Modi, Virat Kohli, ISRO..." />
-      </div>
-      <div class="field">
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <button class="btn btn-yellow" type="button" onclick="searchRealPhotos()">🔍 Search Real</button>
-          <button class="btn btn-outline-yellow" type="button" onclick="openGoogleImagesTab()">🌐 Google ↗</button>
-          <button class="btn" type="button" onclick="aiMergePhoto()">✨ AI Merge</button>
-          <button class="btn" type="button" onclick="regenStudioPhoto()">🎨 AI Photo</button>
+    <!-- FIXED / STICKY TOP: Image hamesha dikhti rahegi -->
+    <div class="studio-sticky-top">
+      <div class="modal-head">
+        <h2 id="studioTitle">BharatSnap Studio</h2>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-xs" type="button" id="expandBtn" onclick="toggleCanvasExpand()">⛶ Zoom View</button>
+          <button class="btn btn-xs" type="button" onclick="closeStudio()">✕ Close</button>
         </div>
       </div>
-      <div class="field">
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <label class="btn btn-outline-yellow file-label">
-            📷 Upload Photos (1-4)
-            <input type="file" accept="image/*" multiple onchange="uploadStudioImgs(event, false)" />
-          </label>
-          <label class="btn file-label">
-            ➕ Add Extra Photo
-            <input type="file" accept="image/*" multiple onchange="uploadStudioImgs(event, true)" />
-          </label>
-          <label class="btn btn-outline-yellow file-label">
-            🎬 Upload Video
-            <input type="file" accept="video/*" onchange="uploadStudioVideo(event)" />
-          </label>
-        </div>
+      <div class="canvas-wrap">
+        <canvas id="xCanvas" width="1080" height="1440"></canvas>
       </div>
     </div>
 
-    <!-- Card Size, Zoom & Position Controls -->
-    <div class="control-box">
+    <!-- SCROLLABLE CONTROLS BELOW -->
+    <div class="studio-scroll-body">
+      <div class="manual-panel" id="manualBox">
+        <div class="field">
+          <label>Paste X / YouTube / News Website Link</label>
+          <input type="url" id="manualUrlInput" placeholder="https://x.com/... ya YouTube / News link paste karein" />
+        </div>
+        <button class="btn btn-yellow" id="manualGenBtn" type="button" onclick="generateFromLink()" style="width:100%;justify-content:center;padding:9px;">✨ Fetch Link & Make Analysis Card</button>
+      </div>
+
+      <!-- Video Mode Controls -->
+      <div class="video-bar" id="videoBar">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button class="btn btn-xs btn-yellow" type="button" id="vidPlayBtn" onclick="toggleVideoPlay()">⏸ Pause</button>
+          <button class="btn btn-xs btn-red" type="button" id="vidRecBtn" onclick="toggleVideoRecord()">🔴 Record Video</button>
+          <button class="btn btn-xs" type="button" onclick="grabVideoFrame()">📸 Save Frame</button>
+        </div>
+        <button class="btn btn-xs" type="button" onclick="clearStudioVideo()">✕ Remove</button>
+      </div>
+
+      <!-- Active Multi-Photo & Merge Bar -->
+      <div class="active-bar" id="activeBar">
+        <div class="active-thumbs" id="activeThumbs"></div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+          <button class="btn btn-xs" type="button" id="layoutSplitBtn" onclick="setMergeLayout('split')">Split</button>
+          <button class="btn btn-xs btn-outline-yellow" type="button" id="layoutBlendBtn" onclick="setMergeLayout('blend')">✨ Soft Merge</button>
+        </div>
+      </div>
+
+      <!-- Real Photo Thumbnails Strip -->
+      <div class="photo-strip" id="photoStrip"></div>
+
+      <!-- TOP & BOTTOM Card Text + Auto Image-Matched Colors -->
+      <div class="control-box">
+        <div class="field">
+          <label>
+            <span>Top Text (Upar) + Color (<span id="topSizeVal" style="color:#38BDF8;">34px</span>)</span>
+            <span style="display:flex;gap:4px;">
+              <button class="btn btn-xs btn-outline-yellow" type="button" onclick="applyAutoColorsFromImage()">🎨 Auto Match</button>
+              <button class="btn btn-xs" type="button" onclick="resetHeadlineStyle()">↺ Default</button>
+            </span>
+          </label>
+          <div class="input-color-row" style="margin-bottom:6px;">
+            <input type="text" id="xTopText" placeholder="Upar wali line (AI khud bharega)..." oninput="renderCanvas()" />
+            <input type="color" id="colorTop" class="color-pick" value="#38BDF8" oninput="saveHeadlineStyle(); renderCanvas()" />
+          </div>
+          <input type="range" id="topSizeSlider" min="22" max="56" step="2" value="34" oninput="saveHeadlineStyle(); renderCanvas()" />
+        </div>
+
+        <div class="field">
+          <label><span>Bottom Headline Size: <span id="fontSizeVal" style="color:#FFD600;">48px</span></span></label>
+          <input type="range" id="fontSizeSlider" min="28" max="76" step="2" value="48" oninput="saveHeadlineStyle(); renderCanvas()" />
+        </div>
+
+        <div class="field">
+          <label>Bottom Line 1 + Color</label>
+          <div class="input-color-row">
+            <input type="text" id="xLine1" placeholder="Niche headline line 1..." oninput="renderCanvas()" />
+            <input type="color" id="color1" class="color-pick" value="#FFD600" oninput="saveHeadlineStyle(); renderCanvas()" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Bottom Line 2 + Color</label>
+          <div class="input-color-row">
+            <input type="text" id="xLine2" placeholder="Niche headline line 2..." oninput="renderCanvas()" />
+            <input type="color" id="color2" class="color-pick" value="#FFFFFF" oninput="saveHeadlineStyle(); renderCanvas()" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Bottom Analysis / Extra Detail (2-3 Lines) + Color</label>
+          <div class="input-color-row">
+            <textarea id="xSubText" rows="2" placeholder="Khabar ka main point ya analysis (AI khud bharega)..." oninput="renderCanvas()"></textarea>
+            <input type="color" id="colorSub" class="color-pick" value="#A3E635" oninput="saveHeadlineStyle(); renderCanvas()" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Photo / Multi-Photo / Video Upload & Search -->
+      <div class="control-box">
+        <div class="field">
+          <label>
+            <span>Photo Search Keywords</span>
+            <button class="btn btn-xs" type="button" id="multiAddToggle" onclick="toggleMultiAdd()">+ Add Mode: OFF</button>
+          </label>
+          <input type="text" id="photoKeywords" placeholder="Jaise: Narendra Modi, Virat Kohli, ISRO..." />
+        </div>
+        <div class="field">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <button class="btn btn-yellow" type="button" onclick="searchRealPhotos()">🔍 Search Real</button>
+            <button class="btn btn-outline-yellow" type="button" onclick="openGoogleImagesTab()">🌐 Google ↗</button>
+            <button class="btn" type="button" onclick="aiMergePhoto()">✨ AI Merge</button>
+            <button class="btn" type="button" onclick="regenStudioPhoto()">🎨 AI Photo</button>
+          </div>
+        </div>
+        <div class="field">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <label class="btn btn-outline-yellow file-label">
+              📷 Upload Photos (1-4)
+              <input type="file" accept="image/*" multiple onchange="uploadStudioImgs(event, false)" />
+            </label>
+            <label class="btn file-label">
+              ➕ Add Extra Photo
+              <input type="file" accept="image/*" multiple onchange="uploadStudioImgs(event, true)" />
+            </label>
+            <label class="btn btn-outline-yellow file-label">
+              🎬 Upload Video
+              <input type="file" accept="video/*" onchange="uploadStudioVideo(event)" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Flexible Card Size (Default 3:4, Not Fixed) + Zoom & Position -->
+      <div class="control-box">
+        <div class="field">
+          <label>
+            <span>Card Size: <span id="cardHVal" style="color:#FFD600;">1080×1440 (3:4)</span></span>
+            <span style="display:flex;gap:4px;">
+              <button class="btn btn-xs btn-yellow" type="button" id="btn34" onclick="setSizeMode('3:4')">3:4 (X)</button>
+              <button class="btn btn-xs" type="button" id="btnFree" onclick="setSizeMode('free')">Free Size</button>
+              <button class="btn btn-xs" type="button" id="btn11" onclick="setSizeMode('1:1')">1:1</button>
+            </span>
+          </label>
+          <input type="range" id="cardHSlider" min="600" max="1920" step="20" value="1440" oninput="onHeightSlider()" />
+        </div>
+        <div class="field">
+          <label>
+            <span>Image Zoom: <span id="zoomVal" style="color:#FFD600;">1.00x</span> (Photo par drag bhi kar sakte hain)</span>
+            <button class="btn btn-xs" type="button" onclick="resetImageTransform()">↺ Reset</button>
+          </label>
+          <input type="range" id="zoomSlider" min="0.5" max="2.2" step="0.02" value="1.00" oninput="renderCanvas()" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label><span>Left ↔ Right: <span id="posXVal">0</span></span></label>
+            <input type="range" id="posXSlider" min="-400" max="400" step="5" value="0" oninput="renderCanvas()" />
+          </div>
+          <div class="field">
+            <label><span>Up ↕ Down: <span id="posYVal">0</span></span></label>
+            <input type="range" id="posYSlider" min="-400" max="400" step="5" value="0" oninput="renderCanvas()" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Logo Badge -->
+      <div class="field field-row">
+        <div>
+          <label>Logo Part 1 (White)</label>
+          <input type="text" id="badge1" value="BHARAT" oninput="saveBadge(); renderCanvas()" />
+        </div>
+        <div>
+          <label>Logo Part 2 (Yellow)</label>
+          <input type="text" id="badge2" value="SNAP" oninput="saveBadge(); renderCanvas()" />
+        </div>
+      </div>
+
+      <!-- X Post Text (Strict 280-Char Limit with Deep Analysis) -->
       <div class="field">
         <label>
-          <span>Card Size: <span id="cardHVal" style="color:#FFD600;">1080×1080</span> (Photo nahi kategi)</span>
-          <span style="display:flex;gap:4px;">
-            <button class="btn btn-xs" type="button" onclick="setHeightPreset(0)">Auto</button>
-            <button class="btn btn-xs" type="button" onclick="setHeightPreset(1080)">Square 1:1</button>
+          <span>X Post Text (<span id="charCount" style="color:#FFD600;">0/280</span>)</span>
+          <span id="studioLangSwitch" style="display:none;gap:4px;">
+            <button class="btn btn-xs" type="button" onclick="switchStudioLang('HI')">HI</button>
+            <button class="btn btn-xs" type="button" onclick="switchStudioLang('EN')">EN</button>
           </span>
         </label>
-        <input type="range" id="cardHSlider" min="0" max="1600" step="20" value="0" oninput="renderCanvas()" />
-      </div>
-      <div class="field">
-        <label>
-          <span>Image Zoom: <span id="zoomVal" style="color:#FFD600;">1.00x</span> (Photo par drag bhi kar sakte hain)</span>
-          <button class="btn btn-xs" type="button" onclick="resetImageTransform()">↺ Reset</button>
-        </label>
-        <input type="range" id="zoomSlider" min="0.5" max="2.2" step="0.02" value="1.00" oninput="renderCanvas()" />
-      </div>
-      <div class="field-row">
-        <div class="field">
-          <label><span>Left ↔ Right: <span id="posXVal">0</span></span></label>
-          <input type="range" id="posXSlider" min="-400" max="400" step="5" value="0" oninput="renderCanvas()" />
-        </div>
-        <div class="field">
-          <label><span>Up ↕ Down: <span id="posYVal">0</span></span></label>
-          <input type="range" id="posYSlider" min="-400" max="400" step="5" value="0" oninput="renderCanvas()" />
-        </div>
-      </div>
-    </div>
-
-    <!-- Logo Badge -->
-    <div class="field field-row">
-      <div>
-        <label>Logo Part 1 (White)</label>
-        <input type="text" id="badge1" value="BHARAT" oninput="saveBadge(); renderCanvas()" />
-      </div>
-      <div>
-        <label>Logo Part 2 (Yellow)</label>
-        <input type="text" id="badge2" value="SNAP" oninput="saveBadge(); renderCanvas()" />
-      </div>
-    </div>
-
-    <!-- Headline Text, Size & Colors -->
-    <div class="control-box">
-      <div class="field">
-        <label>
-          <span>Headline Size: <span id="fontSizeVal" style="color:#FFD600;">44px</span></span>
-          <button class="btn btn-xs" type="button" onclick="resetHeadlineStyle()">↺ Default Style</button>
-        </label>
-        <input type="range" id="fontSizeSlider" min="28" max="76" step="2" value="44" oninput="saveHeadlineStyle(); renderCanvas()" />
+        <textarea id="xTweetText" rows="5" oninput="updateXLink()"></textarea>
       </div>
 
-      <div class="field">
-        <label>Headline Line 1 + Color</label>
-        <div class="input-color-row">
-          <input type="text" id="xLine1" oninput="renderCanvas()" />
-          <input type="color" id="color1" class="color-pick" value="#FFD600" oninput="saveHeadlineStyle(); renderCanvas()" />
-        </div>
+      <div class="studio-actions">
+        <button class="btn btn-yellow" onclick="shareToX()">📤 Share Photo + Copy Text</button>
+        <button class="btn" onclick="downloadCard()">⬇ Download PNG</button>
+        <a class="btn" id="postXLink" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">Text Only on X ↗</a>
       </div>
-
-      <div class="field">
-        <label>Headline Line 2 + Color</label>
-        <div class="input-color-row">
-          <input type="text" id="xLine2" oninput="renderCanvas()" />
-          <input type="color" id="color2" class="color-pick" value="#FFFFFF" oninput="saveHeadlineStyle(); renderCanvas()" />
-        </div>
-      </div>
-    </div>
-
-    <div class="field">
-      <label>
-        <span>X Post Text (<span id="charCount" style="color:#FFD600;">0/280</span>)</span>
-        <span id="studioLangSwitch" style="display:none;gap:4px;">
-          <button class="btn btn-xs" type="button" onclick="switchStudioLang('HI')">HI</button>
-          <button class="btn btn-xs" type="button" onclick="switchStudioLang('EN')">EN</button>
-        </span>
-      </label>
-      <textarea id="xTweetText" rows="5" oninput="updateXLink()"></textarea>
-    </div>
-
-    <div class="studio-actions">
-      <button class="btn btn-yellow" onclick="shareToX()">📤 Share Photo + Copy Text</button>
-      <button class="btn" onclick="downloadCard()">⬇ Download PNG</button>
-      <a class="btn" id="postXLink" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">Text Only on X ↗</a>
     </div>
   </div>
 </div>
 
 <script>
-  // Live Digital Watch (Har second update — BharatSnap ke bagal mein)
+  // Live Digital Watch (Har second update)
   function updateLiveClock() {
     const el = document.getElementById('liveClock');
     if (!el) return;
-    const now = new Date();
-    el.textContent = now.toLocaleTimeString('en-IN', {
+    el.textContent = new Date().toLocaleTimeString('en-IN', {
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
@@ -410,11 +459,11 @@
   let activeStudioItem = null;
   let activeStudioAi = null;
 
-  // Multi-Image & Video State
-  let studioImages = []; // [{ img, previewUrl }] max 4
+  let studioImages = [];
   let multiAddMode = false;
-  let mergeLayout = 'blend'; // 'blend' (Soft Merge) or 'split'
+  let mergeLayout = 'blend';
   let studioStatus = '';
+  let sizeMode = '3:4';
 
   let studioVideoEl = null;
   let studioVideoUrl = '';
@@ -426,9 +475,19 @@
 
   if (localStorage.getItem('bs_b1') !== null) document.getElementById('badge1').value = localStorage.getItem('bs_b1');
   if (localStorage.getItem('bs_b2') !== null) document.getElementById('badge2').value = localStorage.getItem('bs_b2');
+  if (localStorage.getItem('bs_ts') !== null) document.getElementById('topSizeSlider').value = localStorage.getItem('bs_ts');
   if (localStorage.getItem('bs_fs') !== null) document.getElementById('fontSizeSlider').value = localStorage.getItem('bs_fs');
+  if (localStorage.getItem('bs_ct') !== null) document.getElementById('colorTop').value = localStorage.getItem('bs_ct');
   if (localStorage.getItem('bs_c1') !== null) document.getElementById('color1').value = localStorage.getItem('bs_c1');
   if (localStorage.getItem('bs_c2') !== null) document.getElementById('color2').value = localStorage.getItem('bs_c2');
+  if (localStorage.getItem('bs_cs') !== null) document.getElementById('colorSub').value = localStorage.getItem('bs_cs');
+
+  function toggleCanvasExpand() {
+    const c = document.getElementById('xCanvas');
+    const b = document.getElementById('expandBtn');
+    const isExp = c.classList.toggle('expanded');
+    b.textContent = isExp ? '↙ Normal View' : '⛶ Zoom View';
+  }
 
   function saveBadge() {
     localStorage.setItem('bs_b1', document.getElementById('badge1').value);
@@ -436,21 +495,87 @@
   }
 
   function saveHeadlineStyle() {
+    localStorage.setItem('bs_ts', document.getElementById('topSizeSlider').value);
     localStorage.setItem('bs_fs', document.getElementById('fontSizeSlider').value);
+    localStorage.setItem('bs_ct', document.getElementById('colorTop').value);
     localStorage.setItem('bs_c1', document.getElementById('color1').value);
     localStorage.setItem('bs_c2', document.getElementById('color2').value);
+    localStorage.setItem('bs_cs', document.getElementById('colorSub').value);
   }
 
   function resetHeadlineStyle() {
-    document.getElementById('fontSizeSlider').value = 44;
+    document.getElementById('topSizeSlider').value = 34;
+    document.getElementById('fontSizeSlider').value = 48;
+    document.getElementById('colorTop').value = '#38BDF8';
     document.getElementById('color1').value = '#FFD600';
     document.getElementById('color2').value = '#FFFFFF';
+    document.getElementById('colorSub').value = '#A3E635';
     saveHeadlineStyle();
     renderCanvas();
   }
 
-  function setHeightPreset(val) {
-    document.getElementById('cardHSlider').value = val;
+  // Image ke dominant color ke hisaab se best high-contrast color combination auto-pick karna
+  function applyAutoColorsFromImage() {
+    if (!studioImages.length && !studioVideoEl) return;
+    try {
+      const sample = document.createElement('canvas');
+      sample.width = 24;
+      sample.height = 24;
+      const sctx = sample.getContext('2d');
+      const srcEl = studioVideoEl || studioImages[0].img;
+      sctx.drawImage(srcEl, 0, 0, 24, 24);
+      const data = sctx.getImageData(0, 0, 24, 24).data;
+
+      let r = 0, g = 0, b = 0, count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        r += data[i];
+        g += data[i + 1];
+        b += data[i + 2];
+        count++;
+      }
+      r = Math.round(r / count);
+      g = Math.round(g / count);
+      b = Math.round(b / count);
+
+      let palette;
+      if (r > g + 25 && r > b + 25) {
+        // Warm / Red / Saffron tone image -> Cool Cyan + Gold + White + Mint
+        palette = { top: '#38BDF8', c1: '#FFD600', c2: '#FFFFFF', sub: '#86EFAC' };
+      } else if (b > r + 20 && b >= g) {
+        // Cool / Blue tone image -> Warm Amber + Bright Yellow + White + Peach
+        palette = { top: '#FBBF24', c1: '#FDE047', c2: '#FFFFFF', sub: '#FDBA74' };
+      } else if (g > r + 15 && g > b + 15) {
+        // Green / Sports / Outdoor tone image -> Gold + Crisp White + Sky Blue + Light Yellow
+        palette = { top: '#FDE047', c1: '#FFD600', c2: '#FFFFFF', sub: '#7DD3FC' };
+      } else {
+        // Neutral / Dark / Indoor tone image -> Sky Blue + Yellow + White + Lime
+        palette = { top: '#38BDF8', c1: '#FFD600', c2: '#FFFFFF', sub: '#A3E635' };
+      }
+
+      document.getElementById('colorTop').value = palette.top;
+      document.getElementById('color1').value = palette.c1;
+      document.getElementById('color2').value = palette.c2;
+      document.getElementById('colorSub').value = palette.sub;
+      saveHeadlineStyle();
+      renderCanvas();
+    } catch {}
+  }
+
+  function setSizeMode(mode) {
+    sizeMode = mode;
+    document.getElementById('btn34').classList.toggle('btn-yellow', mode === '3:4');
+    document.getElementById('btnFree').classList.toggle('btn-yellow', mode === 'free');
+    document.getElementById('btn11').classList.toggle('btn-yellow', mode === '1:1');
+    if (mode === '3:4') document.getElementById('cardHSlider').value = 1440;
+    else if (mode === '1:1') document.getElementById('cardHSlider').value = 1080;
+    renderCanvas();
+  }
+
+  function onHeightSlider() {
+    sizeMode = 'custom';
+    document.getElementById('btn34').classList.remove('btn-yellow');
+    document.getElementById('btnFree').classList.remove('btn-yellow');
+    document.getElementById('btn11').classList.remove('btn-yellow');
     renderCanvas();
   }
 
@@ -623,14 +748,14 @@
             ${item.summary ? `<p class="summary">${item.summary}</p>` : ''}
             ${ai ? `
               <div class="ai-box">
-                <strong>Hindi Brief (X-Ready)</strong>
-                <div style="margin-bottom:8px;">${ai.hiSummary}</div>
-                <strong>English Brief (X-Ready)</strong>
+                <strong>Hindi Analysis (280-Char X Ready)</strong>
+                <div style="margin-bottom:10px;">${ai.hiSummary}</div>
+                <strong>English Analysis (280-Char X Ready)</strong>
                 <div>${ai.enSummary}</div>
               </div>
             ` : ''}
             <div class="card-actions">
-              <button class="btn" onclick="genBrief('${item.id}', this)">✨ Complete HI/EN Brief</button>
+              <button class="btn" onclick="genBrief('${item.id}', this)">✨ Deep HI/EN Analysis</button>
               <button class="btn btn-yellow" onclick="openStudio('${item.id}')">Post to X</button>
               <a class="btn" href="${item.link}" target="_blank" rel="noopener noreferrer">Original News ↗</a>
             </div>
@@ -644,7 +769,7 @@
     const item = allItems.find(i => i.id === id);
     if (!item) return;
     btn.disabled = true;
-    btn.textContent = 'Generating...';
+    btn.textContent = 'Analyzing...';
     try {
       const res = await fetch('/api/ai', {
         method: 'POST',
@@ -658,7 +783,7 @@
     } catch (e) {
       alert('AI Error: ' + e.message);
       btn.disabled = false;
-      btn.textContent = '✨ Complete HI/EN Brief';
+      btn.textContent = '✨ Deep HI/EN Analysis';
     }
   }
 
@@ -728,7 +853,6 @@
         strip.querySelectorAll('.thumb-card').forEach(c => c.classList.remove('active'));
         card.classList.add('active');
         clearStudioVideo();
-        document.getElementById('cardHSlider').value = 0;
         resetImageTransform();
         loadStudioImage(p.url, multiAddMode);
       };
@@ -770,6 +894,7 @@
         }
         studioStatus = '';
         updateActivePhotosUI();
+        applyAutoColorsFromImage(); // Image ke hisaab se auto color combination
         renderCanvas();
       };
       img.onerror = () => tryNext();
@@ -830,14 +955,13 @@
     window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(kw)}`, '_blank', 'noopener');
   }
 
-  // AI Merge Photo (Dono/saare subjects ko AI se ek composite image mein merge karna)
   async function aiMergePhoto() {
     const manualKw = document.getElementById('photoKeywords').value.trim();
     const topic = activeStudioItem?.title || document.getElementById('xLine1').value.trim();
     const summary = activeStudioItem?.summary || document.getElementById('xTweetText').value.trim();
 
     if (!manualKw && !topic) {
-      alert('Pehle Photo Keywords ya Headline likhein (jaise: Modi Rahul parliament).');
+      alert('Pehle Photo Keywords ya Headline likhein.');
       return;
     }
 
@@ -883,7 +1007,7 @@
     clearStudioVideo();
     if (!multiAddMode) studioImages = [];
     updateActivePhotosUI();
-    studioStatus = 'Creating Square AI News Photo...';
+    studioStatus = 'Creating 3:4 AI News Photo...';
     renderCanvas();
 
     try {
@@ -910,7 +1034,6 @@
     renderCanvas();
   }
 
-  // Multi-Image Upload (1 se 4 photos ek saath ya extra add karein)
   function uploadStudioImgs(e, append = false) {
     const files = Array.from(e.target.files || []).slice(0, 4);
     if (!files.length) return;
@@ -926,9 +1049,9 @@
             studioImages.push({ img, previewUrl: ev.target.result });
           }
           studioStatus = '';
-          document.getElementById('cardHSlider').value = 0;
           resetImageTransform();
           updateActivePhotosUI();
+          applyAutoColorsFromImage();
           renderCanvas();
         };
         img.src = ev.target.result;
@@ -938,7 +1061,6 @@
     e.target.value = '';
   }
 
-  // Video Upload + Live Branded Preview + Frame Grab + Video Recording
   function uploadStudioVideo(e) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -959,6 +1081,7 @@
       document.getElementById('videoBar').classList.add('show');
       document.getElementById('vidPlayBtn').textContent = '⏸ Pause';
       vid.play().catch(() => {});
+      setTimeout(applyAutoColorsFromImage, 300);
       startVideoLoop();
     };
     e.target.value = '';
@@ -1014,9 +1137,7 @@
 
       try {
         const vStream = studioVideoEl.captureStream ? studioVideoEl.captureStream() : (studioVideoEl.mozCaptureStream ? studioVideoEl.mozCaptureStream() : null);
-        if (vStream) {
-          vStream.getAudioTracks().forEach(t => tracks.push(t));
-        }
+        if (vStream) vStream.getAudioTracks().forEach(t => tracks.push(t));
       } catch {}
 
       const combined = new MediaStream(tracks);
@@ -1025,11 +1146,7 @@
 
       recordedChunks = [];
       mediaRecorder = chosenMime ? new MediaRecorder(combined, { mimeType: chosenMime }) : new MediaRecorder(combined);
-
-      mediaRecorder.ondataavailable = ev => {
-        if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
-      };
-
+      mediaRecorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data); };
       mediaRecorder.onstop = () => {
         const type = chosenMime || 'video/webm';
         const ext = type.includes('mp4') ? 'mp4' : 'webm';
@@ -1047,7 +1164,6 @@
         studioVideoEl.play().catch(() => {});
         document.getElementById('vidPlayBtn').textContent = '⏸ Pause';
       }
-
       mediaRecorder.start();
       btn.textContent = '⏹ Stop & Save Video';
     } catch (err) {
@@ -1077,6 +1193,7 @@
     renderCanvas();
   }
 
+  // Strict 280-char X limit (Source samet 280 ke andar)
   function formatTweet(body, sourceName) {
     const cleanBody = (body || '').replace(/#\S+/g, '').trim();
     const footer = sourceName ? `\n\nSource: ${sourceName}` : '';
@@ -1095,10 +1212,15 @@
       document.getElementById('xTweetText').value = formatTweet(text, srcName);
       updateXLink();
     }
+    const topT = lang === 'EN' ? (activeStudioAi.enTop || '') : (activeStudioAi.hiTop || '');
     const l1 = lang === 'EN' ? (activeStudioAi.enLine1 || activeStudioAi.xLine1) : (activeStudioAi.hiLine1 || activeStudioAi.xLine1);
     const l2 = lang === 'EN' ? (activeStudioAi.enLine2 || activeStudioAi.xLine2) : (activeStudioAi.hiLine2 || activeStudioAi.xLine2);
+    const subT = lang === 'EN' ? (activeStudioAi.enSub || '') : (activeStudioAi.hiSub || '');
+
+    document.getElementById('xTopText').value = topT;
     if (l1 !== undefined) document.getElementById('xLine1').value = l1 || '';
     if (l2 !== undefined) document.getElementById('xLine2').value = l2 || '';
+    document.getElementById('xSubText').value = subT;
     renderCanvas();
   }
 
@@ -1113,11 +1235,13 @@
     document.getElementById('manualBox').classList.add('show');
     document.getElementById('manualUrlInput').value = '';
     document.getElementById('photoKeywords').value = '';
+    document.getElementById('xTopText').value = '';
     document.getElementById('xLine1').value = '';
     document.getElementById('xLine2').value = '';
+    document.getElementById('xSubText').value = '';
     document.getElementById('xTweetText').value = '';
     document.getElementById('studioLangSwitch').style.display = 'none';
-    document.getElementById('cardHSlider').value = 0;
+    setSizeMode('3:4');
     renderPhotoStrip([]);
     updateActivePhotosUI();
     resetImageTransform();
@@ -1137,12 +1261,12 @@
     clearStudioVideo();
     const btn = document.getElementById('manualGenBtn');
     btn.disabled = true;
-    btn.textContent = 'Reading Link & Making Card...';
+    btn.textContent = 'Analyzing Link & Making Card...';
     studioImages = [];
     renderPhotoStrip([]);
     updateActivePhotosUI();
     resetImageTransform();
-    studioStatus = 'Link se news aur real photos nikal raha hai...';
+    studioStatus = 'Link ka deep analysis aur photos nikal raha hai...';
     renderCanvas();
 
     try {
@@ -1163,8 +1287,10 @@
         source: data.source || ''
       };
 
+      document.getElementById('xTopText').value = data.hiTop || data.xTop || '';
       document.getElementById('xLine1').value = data.hiLine1 || data.xLine1 || '';
       document.getElementById('xLine2').value = data.hiLine2 || data.xLine2 || '';
+      document.getElementById('xSubText').value = data.hiSub || data.xSub || '';
       document.getElementById('photoKeywords').value = data.imageQuery || '';
       document.getElementById('xTweetText').value = formatTweet(data.hiSummary || data.enSummary, data.source);
       document.getElementById('studioLangSwitch').style.display = 'inline-flex';
@@ -1186,7 +1312,7 @@
     }
 
     btn.disabled = false;
-    btn.textContent = '✨ Fetch Link & Make BharatSnap Card';
+    btn.textContent = '✨ Fetch Link & Make Analysis Card';
   }
 
   async function openStudio(id) {
@@ -1201,13 +1327,15 @@
     document.getElementById('manualBox').classList.remove('show');
     document.getElementById('studioLangSwitch').style.display = ai ? 'inline-flex' : 'none';
     document.getElementById('photoKeywords').value = ai?.imageQuery || '';
-    document.getElementById('cardHSlider').value = 0;
+    setSizeMode('3:4');
     renderPhotoStrip([]);
 
     const words = item.title.split(' ');
     const mid = Math.ceil(words.length / 2);
-    document.getElementById('xLine1').value = ai?.hiLine1 || ai?.xLine1 || words.slice(0, mid).join(' ').slice(0, 38);
-    document.getElementById('xLine2').value = ai?.hiLine2 || ai?.xLine2 || words.slice(mid).join(' ').slice(0, 38);
+    document.getElementById('xTopText').value = ai?.hiTop || ai?.xTop || (item.source ? `${item.source} • बड़ी खबर` : 'बड़ी खबर');
+    document.getElementById('xLine1').value = ai?.hiLine1 || ai?.xLine1 || words.slice(0, mid).join(' ').slice(0, 34);
+    document.getElementById('xLine2').value = ai?.hiLine2 || ai?.xLine2 || words.slice(mid).join(' ').slice(0, 34);
+    document.getElementById('xSubText').value = ai?.hiSub || ai?.xSub || (item.summary ? item.summary.slice(0, 125) : '');
     resetImageTransform();
 
     const srcName = item.source || 'News Desk';
@@ -1239,7 +1367,6 @@
     document.getElementById('studioModal').classList.remove('open');
   }
 
-  // Helper: Draw image cover-fitted inside a box (used for Multi-Image Collage)
   function drawCoverInBox(ctx, img, x, y, boxW, boxH, zoom = 1, offX = 0, offY = 0) {
     ctx.save();
     ctx.beginPath();
@@ -1252,22 +1379,47 @@
     ctx.restore();
   }
 
+  function getWrappedLines(ctx, text, maxWidth, maxLines = 3) {
+    if (!text) return [];
+    const words = text.trim().split(/\s+/);
+    const lines = [];
+    let current = '';
+    for (const word of words) {
+      const test = current ? `${current} ${word}` : word;
+      if (ctx.measureText(test).width > maxWidth && current) {
+        lines.push(current);
+        current = word;
+        if (lines.length >= maxLines - 1) break;
+      } else {
+        current = test;
+      }
+    }
+    if (current) lines.push(current);
+    return lines.slice(0, maxLines);
+  }
+
   function renderCanvas() {
     const canvas = document.getElementById('xCanvas');
     const ctx = canvas.getContext('2d');
     const W = 1080;
-    const manualH = parseInt(document.getElementById('cardHSlider').value, 10) || 0;
-    let H = 1080;
+    let H = 1440; // Default 3:4 (X Best)
 
-    if (manualH >= 500) {
-      H = manualH;
-    } else if (studioVideoEl && studioVideoEl.videoWidth > 0 && studioVideoEl.videoHeight > 0) {
-      const natH = Math.round(W * (studioVideoEl.videoHeight / studioVideoEl.videoWidth));
-      H = Math.max(1080, Math.min(1920, natH));
-    } else if (studioImages.length === 1 && studioImages[0].img.width > 0) {
-      const img0 = studioImages[0].img;
-      const natH = Math.round(W * (img0.height / img0.width));
-      H = Math.max(1080, Math.min(2000, natH));
+    if (sizeMode === '3:4') {
+      H = 1440;
+    } else if (sizeMode === '1:1') {
+      H = 1080;
+    } else if (sizeMode === 'custom') {
+      H = parseInt(document.getElementById('cardHSlider').value, 10) || 1440;
+    } else if (sizeMode === 'free') {
+      if (studioVideoEl && studioVideoEl.videoWidth > 0) {
+        H = Math.round(W * (studioVideoEl.videoHeight / studioVideoEl.videoWidth));
+      } else if (studioImages.length === 1 && studioImages[0].img.width > 0) {
+        H = Math.round(W * (studioImages[0].img.height / studioImages[0].img.width));
+      } else {
+        H = 1440;
+      }
+      H = Math.max(600, Math.min(2000, H));
+      document.getElementById('cardHSlider').value = Math.min(1920, H);
     }
 
     if (canvas.width !== W || canvas.height !== H) {
@@ -1278,31 +1430,34 @@
     const zoom = parseFloat(document.getElementById('zoomSlider').value) || 1;
     const posX = parseInt(document.getElementById('posXSlider').value, 10) || 0;
     const posY = parseInt(document.getElementById('posYSlider').value, 10) || 0;
-    const fontSize = parseInt(document.getElementById('fontSizeSlider').value, 10) || 44;
+    const topSize = parseInt(document.getElementById('topSizeSlider').value, 10) || 34;
+    const fontSize = parseInt(document.getElementById('fontSizeSlider').value, 10) || 48;
+
+    const colorTop = document.getElementById('colorTop').value || '#38BDF8';
     const color1 = document.getElementById('color1').value || '#FFD600';
     const color2 = document.getElementById('color2').value || '#FFFFFF';
+    const colorSub = document.getElementById('colorSub').value || '#A3E635';
 
-    document.getElementById('cardHVal').textContent = manualH >= 500 ? `${manualH}px` : `${W}×${H}`;
+    const ratioLabel = H === 1440 ? '3:4' : H === 1080 ? '1:1' : sizeMode === 'free' ? 'Free' : 'Custom';
+    document.getElementById('cardHVal').textContent = `${W}×${H} (${ratioLabel})`;
     document.getElementById('zoomVal').textContent = zoom.toFixed(2) + 'x';
     document.getElementById('posXVal').textContent = posX;
     document.getElementById('posYVal').textContent = posY;
+    document.getElementById('topSizeVal').textContent = topSize + 'px';
     document.getElementById('fontSizeVal').textContent = fontSize + 'px';
 
     ctx.fillStyle = '#0b0b0c';
     ctx.fillRect(0, 0, W, H);
 
-    // 1. Video Mode Rendering
     if (studioVideoEl && studioVideoEl.readyState >= 2) {
       const vw = studioVideoEl.videoWidth || 1080;
       const vh = studioVideoEl.videoHeight || 1080;
       const fitScale = Math.min(W / vw, H / vh);
       const drawW = vw * fitScale * zoom;
       const drawH = vh * fitScale * zoom;
-      const baseY = drawH < H - 140 ? Math.max(96, Math.round((H - drawH) * 0.36)) : Math.round((H - drawH) / 2);
+      const baseY = drawH < H - 220 ? Math.max(150, Math.round((H - drawH) * 0.42)) : Math.round((H - drawH) / 2);
       ctx.drawImage(studioVideoEl, (W - drawW) / 2 + posX, baseY + posY, drawW, drawH);
-    }
-    // 2. Single Image Mode (No-Crop Square / Free Size)
-    else if (studioImages.length === 1) {
+    } else if (studioImages.length === 1) {
       const img = studioImages[0].img;
       const fitScale = Math.min(W / img.width, H / img.height);
       const drawW = img.width * fitScale * zoom;
@@ -1313,38 +1468,31 @@
         const bgW = img.width * bgScale;
         const bgH = img.height * bgScale;
         ctx.save();
-        try { ctx.filter = 'blur(28px) brightness(0.42)'; } catch {}
+        try { ctx.filter = 'blur(30px) brightness(0.38)'; } catch {}
         ctx.drawImage(img, (W - bgW) / 2, (H - bgH) / 2, bgW, bgH);
         ctx.restore();
-        ctx.fillStyle = 'rgba(11, 11, 12, 0.35)';
+        ctx.fillStyle = 'rgba(11, 11, 12, 0.38)';
         ctx.fillRect(0, 0, W, H);
       }
 
-      const baseY = drawH < H - 140 ? Math.max(96, Math.round((H - drawH) * 0.36)) : Math.round((H - drawH) / 2);
+      const baseY = drawH < H - 220 ? Math.max(165, Math.round((H - drawH) * 0.40)) : Math.round((H - drawH) / 2);
       ctx.drawImage(img, (W - drawW) / 2 + posX, baseY + posY, drawW, drawH);
-    }
-    // 3. Two Images Mode (Soft Merge OR Side-by-Side Split)
-    else if (studioImages.length === 2) {
+    } else if (studioImages.length === 2) {
       const img1 = studioImages[0].img;
       const img2 = studioImages[1].img;
       if (mergeLayout === 'blend') {
-        // Seamless TV-News Style Merge
         drawCoverInBox(ctx, img1, 0, 0, Math.round(W * 0.62), H, zoom, posX, posY);
-
         const off = document.createElement('canvas');
         off.width = W;
         off.height = H;
         const octx = off.getContext('2d');
         drawCoverInBox(octx, img2, Math.round(W * 0.38), 0, Math.round(W * 0.62), H, zoom, posX, posY);
-
-        // Smooth horizontal fade mask in the center
         octx.globalCompositeOperation = 'destination-in';
         const mask = octx.createLinearGradient(W * 0.38, 0, W * 0.62, 0);
         mask.addColorStop(0, 'rgba(0,0,0,0)');
         mask.addColorStop(1, 'rgba(0,0,0,1)');
         octx.fillStyle = mask;
         octx.fillRect(0, 0, W, H);
-
         ctx.drawImage(off, 0, 0);
       } else {
         const half = Math.floor(W / 2);
@@ -1353,9 +1501,7 @@
         ctx.fillStyle = '#FFD600';
         ctx.fillRect(half - 3, 0, 6, H);
       }
-    }
-    // 4. Three Images Collage (2 Top + 1 Bottom)
-    else if (studioImages.length === 3) {
+    } else if (studioImages.length === 3) {
       const halfW = Math.floor(W / 2);
       const halfH = Math.floor(H / 2);
       drawCoverInBox(ctx, studioImages[0].img, 0, 0, halfW - 3, halfH - 3, zoom, posX, posY);
@@ -1364,9 +1510,7 @@
       ctx.fillStyle = '#0b0b0c';
       ctx.fillRect(halfW - 3, 0, 6, halfH);
       ctx.fillRect(0, halfH - 3, W, 6);
-    }
-    // 5. Four Images Grid (2x2)
-    else if (studioImages.length >= 4) {
+    } else if (studioImages.length >= 4) {
       const halfW = Math.floor(W / 2);
       const halfH = Math.floor(H / 2);
       drawCoverInBox(ctx, studioImages[0].img, 0, 0, halfW - 3, halfH - 3, zoom, posX, posY);
@@ -1376,34 +1520,50 @@
       ctx.fillStyle = '#0b0b0c';
       ctx.fillRect(halfW - 3, 0, 6, H);
       ctx.fillRect(0, halfH - 3, W, 6);
-    }
-    else if (studioStatus) {
+    } else if (studioStatus) {
       ctx.fillStyle = '#9ca3af';
       ctx.font = '600 26px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(studioStatus, W / 2, H / 2 - 40, W - 80);
+      ctx.fillText(studioStatus, W / 2, H / 2 - 20, W - 80);
     }
 
-    // Bottom Gradient
-    const gradHeight = Math.max(280, fontSize * 5.2);
+    // TOP Gradient
+    const topText = document.getElementById('xTopText').value.trim();
+    const topGradH = topText ? Math.max(220, topSize * 4.6) : 130;
+    const topGrad = ctx.createLinearGradient(0, 0, 0, topGradH);
+    topGrad.addColorStop(0, 'rgba(0,0,0,0.92)');
+    topGrad.addColorStop(0.65, 'rgba(0,0,0,0.58)');
+    topGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = topGrad;
+    ctx.fillRect(0, 0, W, topGradH);
+
+    // BOTTOM Gradient (supports up to 3 lines of analysis below headline)
+    const subText = document.getElementById('xSubText').value.trim();
+    const subSize = Math.max(24, Math.round(fontSize * 0.60));
+    ctx.font = `700 ${subSize}px sans-serif`;
+    const subLines = getWrappedLines(ctx, subText, W - 80, 3);
+
+    const extraSubH = subLines.length ? subLines.length * Math.round(subSize * 1.32) + 22 : 0;
+    const gradHeight = Math.max(360, fontSize * 5.2 + extraSubH);
     const gradStart = Math.max(0, H - gradHeight);
     const grad = ctx.createLinearGradient(0, gradStart, 0, H);
     grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(0.55, 'rgba(0,0,0,0.82)');
-    grad.addColorStop(1, 'rgba(0,0,0,0.97)');
+    grad.addColorStop(0.42, 'rgba(0,0,0,0.85)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.98)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, gradStart, W, H - gradStart);
 
-    // BharatSnap Badge + Tricolor Bar
+    // BharatSnap Badge + Tricolor Bar (Top Right)
     const b1 = document.getElementById('badge1').value.trim();
     const b2 = document.getElementById('badge2').value.trim();
+    let badgeW = 0;
     if (b1 || b2) {
       ctx.font = '900 28px sans-serif';
       const padX = 15;
       const w1 = b1 ? ctx.measureText(b1).width + padX * 2 : 0;
       const w2 = b2 ? ctx.measureText(b2).width + padX * 2 : 0;
-      const totalW = w1 + w2;
-      const startX = W - totalW - 26;
+      badgeW = w1 + w2;
+      const startX = W - badgeW - 26;
       const startY = 26;
       const boxH = 48;
 
@@ -1422,7 +1582,7 @@
         ctx.fillText(b2, startX + w1 + w2 / 2, startY + 34);
       }
 
-      const segW = totalW / 3;
+      const segW = badgeW / 3;
       const barY = startY + boxH;
       const barH = 5;
       ctx.fillStyle = '#FF9933';
@@ -1430,27 +1590,56 @@
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(startX + segW, barY, segW, barH);
       ctx.fillStyle = '#138808';
-      ctx.fillRect(startX + segW * 2, barY, totalW - segW * 2, barH);
+      ctx.fillRect(startX + segW * 2, barY, badgeW - segW * 2, barH);
     }
 
-    // Headline Line 1 & Line 2
+    // TOP TEXT (Upar)
+    if (topText) {
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.font = `900 ${topSize}px sans-serif`;
+      const maxTopW = W - badgeW - 95;
+      const topLines = getWrappedLines(ctx, topText, Math.max(460, maxTopW), 2);
+      const topLineGap = Math.round(topSize * 1.24);
+
+      ctx.fillStyle = colorTop;
+      ctx.fillRect(36, 30, 8, topLines.length * topLineGap - 4);
+
+      ctx.fillStyle = colorTop;
+      topLines.forEach((line, i) => {
+        ctx.fillText(line, 56, 30 + topSize + i * topLineGap - 4, Math.max(460, maxTopW));
+      });
+      ctx.restore();
+    }
+
+    // BOTTOM TEXT (Niche — Line 1, Line 2 + 2-3 Lines Analysis)
     const l1 = document.getElementById('xLine1').value.trim();
     const l2 = document.getElementById('xLine2').value.trim();
-    const lineGap = Math.round(fontSize * 1.28);
-    ctx.textAlign = 'left';
-    ctx.font = `900 ${fontSize}px sans-serif`;
+    const lineGap = Math.round(fontSize * 1.26);
+    const subGap = Math.round(subSize * 1.32);
 
-    if (l1 && l2) {
-      ctx.fillStyle = color1;
-      ctx.fillText(l1, 40, H - 36 - lineGap, W - 80);
+    ctx.textAlign = 'left';
+    let cursorY = H - 36;
+
+    if (subLines.length) {
+      ctx.font = `700 ${subSize}px sans-serif`;
+      ctx.fillStyle = colorSub;
+      for (let i = subLines.length - 1; i >= 0; i--) {
+        ctx.fillText(subLines[i], 40, cursorY, W - 80);
+        cursorY -= subGap;
+      }
+      cursorY -= 14;
+    }
+
+    ctx.font = `900 ${fontSize}px sans-serif`;
+    if (l2) {
       ctx.fillStyle = color2;
-      ctx.fillText(l2, 40, H - 36, W - 80);
-    } else if (l1) {
+      ctx.fillText(l2, 40, cursorY, W - 80);
+      cursorY -= lineGap;
+    }
+    if (l1) {
       ctx.fillStyle = color1;
-      ctx.fillText(l1, 40, H - 42, W - 80);
-    } else if (l2) {
-      ctx.fillStyle = color2;
-      ctx.fillText(l2, 40, H - 42, W - 80);
+      ctx.fillText(l1, 40, cursorY, W - 80);
     }
   }
 
