@@ -111,11 +111,11 @@ async function extractFromUrl(rawUrl) {
       const paras = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
         .map(m => decodeHtml(m[1]))
         .filter(p => p.length > 45 && !/cookie|subscribe|sign in|copyright/i.test(p))
-        .slice(0, 4)
+        .slice(0, 8)
         .join(' ');
 
       result.title = ogTitle;
-      result.text = `${ogTitle}. ${ogDesc} ${paras}`.trim().slice(0, 1400);
+      result.text = `${ogTitle}. ${ogDesc} ${paras}`.trim().slice(0, 2600);
       if (ogImg && ogImg.startsWith('http') && !/googleusercontent\.com\/news/i.test(ogImg)) {
         result.image = ogImg;
       }
@@ -294,8 +294,8 @@ function makeAiImageUrl(promptText) {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 200);
-  const q = encodeURIComponent(`${clean}, realistic editorial photojournalism, dramatic studio lighting, no text, no watermark`);
-  return `https://image.pollinations.ai/prompt/${q}?width=1080&height=1080&nologo=true&seed=${Date.now() % 99999}`;
+  const q = encodeURIComponent(`${clean}, realistic editorial photojournalism, dramatic lighting, vertical 3:4 framing, no text, no watermark`);
+  return `https://image.pollinations.ai/prompt/${q}?width=960&height=1280&nologo=true&seed=${Date.now() % 99999}`;
 }
 
 async function getAvailableModels(apiKey) {
@@ -348,7 +348,7 @@ async function runGeminiJson(prompt) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.3 }
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.35 }
       })
     });
 
@@ -372,26 +372,33 @@ async function runGeminiJson(prompt) {
   throw new Error(lastErr);
 }
 
+// Deep News Analysis packed strictly inside 280-char X limit + Rich Top/Bottom Image Text
 async function callGemini(title, summary) {
-  const prompt = `You are the editor of BharatSnap, a fast, sharp Indian news brand on X (Twitter).
-Given the news below (even if the source news is in English), return ONLY valid JSON with these 8 keys:
+  const prompt = `You are the Senior News Analyst & Editor of BharatSnap on X (Twitter).
+Read the FULL news carefully and do a deep, razor-sharp analysis (even if source is in English). Return ONLY valid JSON with these 12 keys:
 {
-  "hiSummary": "230 to 255 characters punchy Hindi (Devanagari) X post. Conversational, sharp, factual, NO agency phrasing like 'रिपोर्ट के मुताबिक' or 'सूत्रों के अनुसार', NO hashtags, NO clickbait.",
-  "enSummary": "230 to 255 characters punchy English X post. Sharp, factual, conversational, NO hashtags, NO clickbait.",
-  "hiLine1": "Short bold HINDI (Devanagari ONLY) card headline line 1 (max 26 chars). NEVER use English here.",
-  "hiLine2": "Short bold HINDI (Devanagari ONLY) card headline line 2 (max 26 chars). NEVER use English here.",
-  "enLine1": "Short bold English card headline line 1 (max 26 chars)",
-  "enLine2": "Short bold English card headline line 2 (max 26 chars)",
-  "imageQuery": "2 to 4 exact English keywords of the main person (politician, founder, cricketer, actor), company, or event named in the news for finding a real news photo (e.g. 'Ritesh Agarwal OYO', 'Narendra Modi', 'Virat Kohli India').",
-  "aiPrompt": "Short vivid English photojournalism scene description (12 to 20 words) capturing this news without text or logos."
+  "hiSummary": "STRICTLY 215 to 248 characters (so Source fits within 280 chars on X). High-density Hindi (Devanagari) deep news analysis: pack (1) Exact breaking fact + key numbers/names, (2) Real reason or angle, (3) Direct impact/why it matters. Zero filler words, NO 'रिपोर्ट के मुताबिक' or 'सूत्रों के अनुसार', NO hashtags, NO clickbait.",
+  "enSummary": "STRICTLY 215 to 248 characters. High-density English deep news analysis: core fact + key numbers + why it matters. Zero fluff, NO hashtags, NO clickbait.",
+  "hiTop": "Bold HINDI (Devanagari ONLY) top-of-image hook/context (20 to 36 chars, e.g. 'बड़ी खबर • संसद से सीधा अपडेट').",
+  "enTop": "Bold English top-of-image hook/context (20 to 36 chars).",
+  "hiLine1": "Bold HINDI (Devanagari ONLY) bottom headline line 1 (max 28 chars). NEVER English.",
+  "hiLine2": "Bold HINDI (Devanagari ONLY) bottom headline line 2 (max 28 chars). NEVER English.",
+  "hiSub": "Detailed HINDI (Devanagari ONLY) 2-3 line key analysis/takeaway on image (85 to 135 chars) covering numbers, reason, and impact so the card tells the complete story.",
+  "enLine1": "Bold English bottom headline line 1 (max 28 chars).",
+  "enLine2": "Bold English bottom headline line 2 (max 28 chars).",
+  "enSub": "Detailed English 2-3 line key analysis/takeaway on image (85 to 135 chars).",
+  "imageQuery": "2 to 4 exact English keywords of the main person (politician, founder, cricketer, actor), company, or event named in the news for finding a real news photo.",
+  "aiPrompt": "Short vivid English photojournalism scene description (14 to 22 words) capturing this news without text or logos."
 }
 
 News Title: ${title}
-News Details: ${summary || title}`;
+Full News Details: ${summary || title}`;
 
   const data = await runGeminiJson(prompt);
+  data.xTop = data.hiTop || data.enTop || '';
   data.xLine1 = data.hiLine1 || data.enLine1 || '';
   data.xLine2 = data.hiLine2 || data.enLine2 || '';
+  data.xSub = data.hiSub || data.enSub || '';
   return data;
 }
 
@@ -419,7 +426,7 @@ News Details: ${summary || title}`;
 
 async function buildAiMergePrompt(title, summary, keywords) {
   try {
-    const prompt = `Create a single dramatic, realistic composite editorial news artwork prompt that seamlessly merges the key subjects/elements of this news story into one unified square visual (like a high-end news magazine cover or TV breaking news composite graphic).
+    const prompt = `Create a single dramatic, realistic composite editorial news artwork prompt that seamlessly merges the key subjects/elements of this news story into one unified vertical 3:4 visual.
 Return ONLY valid JSON:
 {
   "mergePrompt": "18 to 26 words vivid English description merging the key subjects/locations/symbols of this story seamlessly in one frame, photorealistic editorial style, no text, no logos."
@@ -497,7 +504,14 @@ export default async function handler(req, res) {
     }
 
     if (action === 'summarize') {
-      const ai = await callGemini(title, summary);
+      let fullDetails = summary || title;
+      if (link && link.startsWith('http')) {
+        const ext = await extractFromUrl(link);
+        if (ext.text && ext.text.length > fullDetails.length) {
+          fullDetails = ext.text;
+        }
+      }
+      const ai = await callGemini(title, fullDetails);
       return res.status(200).json(ai);
     }
 
