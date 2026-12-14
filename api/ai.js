@@ -372,10 +372,10 @@ async function runGeminiJson(prompt, temp = 0.4) {
   throw new Error(lastErr);
 }
 
-// Fresh Deep News Analysis on every click (attempt > 1 triggers new angle & higher creativity)
+// Smart Editorial Card Text: Facts / Quotes (बयान) first, Questions only occasionally
 async function callGemini(title, summary, attempt = 1) {
   const angleNote = attempt > 1
-    ? `\nIMPORTANT (Attempt #${attempt}): Write a COMPLETELY FRESH angle, new punchy hook, and different wording than before. Highlight a sharp question or deeper takeaway.`
+    ? `\nIMPORTANT (Attempt #${attempt}): Write a COMPLETELY FRESH angle, new headline phrasing, and different key detail/quote from the story.`
     : '';
 
   const prompt = `You are the Senior News Analyst & Editor of BharatSnap on X (Twitter).
@@ -384,14 +384,14 @@ Return ONLY valid JSON with these 12 keys:
 {
   "hiSummary": "STRICTLY 215 to 248 characters (so Source fits within 280 chars on X). High-density Hindi (Devanagari) deep news analysis: pack (1) Exact breaking fact + key numbers/names, (2) Real reason or angle, (3) Direct impact/why it matters. Zero filler words, NO 'रिपोर्ट के मुताबिक' or 'सूत्रों के अनुसार', NO hashtags, NO clickbait.",
   "enSummary": "STRICTLY 215 to 248 characters. High-density English deep news analysis: core fact + key numbers + why it matters. Zero fluff, NO hashtags, NO clickbait.",
-  "hiTop": "Bold HINDI (Devanagari ONLY) top-of-image punchy headline (28 to 56 chars, 1-2 short lines like RVCJ/viral news cards).",
+  "hiTop": "Bold HINDI (Devanagari ONLY) top-of-image punchy headline (28 to 56 chars, crisp factual hook).",
   "enTop": "Bold English top-of-image punchy headline (28 to 56 chars).",
   "hiLine1": "Bold HINDI (Devanagari ONLY) bottom main point line 1 (max 34 chars). NEVER English.",
   "hiLine2": "Bold HINDI (Devanagari ONLY) bottom main point line 2 (max 34 chars). NEVER English.",
-  "hiSub": "Sharp HINDI (Devanagari ONLY) punchline or key question inside the highlight box (45 to 85 chars).",
+  "hiSub": "HINDI (Devanagari ONLY) highlight box text (45 to 85 chars). STRICT RULE: DO NOT turn every story into a question! Priority order: (1) If the story has a direct statement/quote (बयान), put that exact crisp quote/statement in quotes with speaker name. (2) Otherwise, put the most important concrete fact, number, rule, or impact. (3) Use a question ONLY rarely when it is a genuine public debate.",
   "enLine1": "Bold English bottom main point line 1 (max 34 chars).",
   "enLine2": "Bold English bottom main point line 2 (max 34 chars).",
-  "enSub": "Sharp English punchline or key question inside the highlight box (45 to 85 chars).",
+  "enSub": "English highlight box text (45 to 85 chars). STRICT RULE: DO NOT default to a question! Put the direct quote/statement if someone said something, or the key concrete fact/number/impact. Only ask a question rarely for real debates.",
   "imageQuery": "2 to 4 exact English keywords of the main person (politician, founder, cricketer, actor), company, or event named in the news for finding a real news photo.",
   "aiPrompt": "Short vivid English photojournalism scene description (14 to 22 words) capturing this news without text or logos."
 }
@@ -399,7 +399,7 @@ Return ONLY valid JSON with these 12 keys:
 News Title: ${title}
 Full News Details: ${summary || title}`;
 
-  const data = await runGeminiJson(prompt, attempt > 1 ? 0.78 : 0.42);
+  const data = await runGeminiJson(prompt, attempt > 1 ? 0.75 : 0.4);
   data.xTop = data.hiTop || data.enTop || '';
   data.xLine1 = data.hiLine1 || data.enLine1 || '';
   data.xLine2 = data.hiLine2 || data.enLine2 || '';
